@@ -48,4 +48,18 @@ describe("board", () => {
     expect(lines[1].startsWith("2027-01-11,1,")).toBe(true);
     expect(lines[2].startsWith("2027-01-12,1,ZED,300")).toBe(true);
   });
+
+  it("exports per-stage hits and which run of the day it was for that name", () => {
+    const a = e("a", 100, { name: "SAM", at: 1000, stageHits: [3, 2, 1], stagePeeks: [9, 12, 16] });
+    const b = e("b", 400, { name: "SAM", at: 2000, stageHits: [7, 6, 4], stagePeeks: [9, 12, 16] });
+    const old = e("c", 50, { name: "OLD", at: 500 });
+    const lines = toCsv([a, b, old]).trim().split("\n");
+    expect(lines[0].endsWith("s1_hits,s1_peeks,s2_hits,s2_peeks,s3_hits,s3_peeks,run_of_name")).toBe(true);
+    const cols = (l: string) => l.split(",");
+    expect(cols(lines[1]).slice(2, 4)).toEqual(["SAM", "400"]);
+    expect(cols(lines[1]).slice(8)).toEqual(["7", "9", "6", "12", "4", "16", "2"]);
+    expect(cols(lines[2]).slice(8)).toEqual(["3", "9", "2", "12", "1", "16", "1"]);
+    // Entries saved before the per-stage counts existed leave those cells empty.
+    expect(cols(lines[3]).slice(8)).toEqual(["", "", "", "", "", "", "1"]);
+  });
 });

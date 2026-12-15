@@ -12,6 +12,9 @@ export interface Entry {
   medianReactionMs: number | null;
   preAimRate: number;
   accuracy: number;
+  /** Per stage: opponents shown and hit. Missing on entries saved before 16 Dec 2026. */
+  stagePeeks?: number[];
+  stageHits?: number[];
 }
 
 export const NAME_LEN = 3;
@@ -63,16 +66,26 @@ export function cleanName(raw: string): string {
 }
 
 export function toCsv(entries: readonly Entry[]): string {
-  const head = "day,rank,name,score,median_reaction_ms,pre_aim_rate,accuracy,time";
+  // Per-stage hits and the player's run number that day make a playtest readable straight from the
+  // export: did stage 1 suit newcomers, and did the second run beat the first?
+  const head = "day,rank,name,score,median_reaction_ms,pre_aim_rate,accuracy,time,s1_hits,s1_peeks,s2_hits,s2_peeks,s3_hits,s3_peeks,run_of_name";
   const byDay = new Map<string, Entry[]>();
   for (const e of entries) byDay.set(e.day, [...(byDay.get(e.day) ?? []), e]);
   const rows: string[] = [];
   for (const [day, list] of [...byDay].sort(([a], [b]) => a.localeCompare(b))) {
-    list.sort(compare).forEach((e, i) =>
+    const runOf = new Map<string, number>();
+    const seen = new Map<string, number>();
+    for (const e of [...list].sort((a, b) => a.at - b.at)) {
+      const n = (seen.get(e.name) ?? 0) + 1;
+      seen.set(e.name, n);
+      runOf.set(e.id, n);
+    }
+    list.sort(compare).forEach((e, i) => {
+      const stages = [0, 1, 2].flatMap((s) => [e.stageHits?.[s] ?? "", e.stagePeeks?.[s] ?? ""]);
       rows.push(
-        [day, i + 1, e.name, e.score, e.medianReactionMs ?? "", e.preAimRate.toFixed(3), e.accuracy.toFixed(3), new Date(e.at).toISOString()].join(","),
-      ),
-    );
+        [day, i + 1, e.name, e.score, e.medianReactionMs ?? "", e.preAimRate.toFixed(3), e.accuracy.toFixed(3), new Date(e.at).toISOString(), ...stages, runOf.get(e.id)].join(","),
+      );
+    });
   }
   return [head, ...rows].join("\n") + "\n";
 }

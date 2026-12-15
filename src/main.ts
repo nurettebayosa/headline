@@ -416,6 +416,8 @@ function finishRun(session: Session, now: number) {
     medianReactionMs: summary.medianReactionMs,
     preAimRate: summary.preAimRate,
     accuracy: summary.accuracy,
+    stagePeeks: [...session.stats.stagePeeks],
+    stageHits: [...session.stats.stageHits],
   };
   const best = pickBest(hitLog);
   const clip = best ? makeClip(best, aimBuf, aimCount, view, "FAN") : null;

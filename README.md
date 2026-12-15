@@ -64,7 +64,9 @@ becomes an "Open your skill card" button.
   reused; a run allocates no GPU objects.
 - **Staff panel.** `Ctrl + Shift + S` on the board: name the event (text only, no logos; it shows on
   the board, over the title and on the take-home card), remove a name, export the day as CSV, clear
-  the day. Changes show on every screen at once.
+  the day. Changes show on every screen at once. The CSV doubles as a playtest sheet: hits and opponents
+  per stage for every run, and which run of the day it was for those initials, so a first run and a second
+  run sit side by side.
 - **No assets to license.** Every sound is synthesised with WebAudio. The site, the figures and
   the type are original or open source (Barlow Condensed and JetBrains Mono, both OFL).
 

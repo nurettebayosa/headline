@@ -43,6 +43,19 @@ describe("session", () => {
     }
   });
 
+  it("counts opponents shown and hit per stage, adding up to the run totals", () => {
+    const s = new Session({ seed: 11, anchors: 6, now: 0 });
+    let k = 0;
+    for (let now = 0; now < RUN_MS + 20_000; now += 16)
+      for (const ev of s.update(now)) if (ev.type === "reveal" && k++ % 2 === 0) s.shoot(now + 200, { peekId: ev.peek.id, zone: "head" });
+    const st = s.stats;
+    expect(st.stagePeeks).toHaveLength(STAGES.length);
+    expect(st.stagePeeks.reduce((a, b) => a + b, 0)).toBe(st.peeks);
+    expect(st.stageHits.reduce((a, b) => a + b, 0)).toBe(st.hits);
+    st.stagePeeks.forEach((n, i) => expect(st.stageHits[i]).toBeLessThanOrEqual(n));
+    expect(st.stageHits.every((n) => n > 0)).toBe(true);
+  });
+
   it("trades only from stage 2 on", () => {
     const { seen } = play(3, () => {});
     expect(seen.filter((p) => p.stage === 1 && p.kind === "trade")).toHaveLength(0);

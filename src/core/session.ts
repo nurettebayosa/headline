@@ -88,6 +88,9 @@ export interface Stats {
   bestStreak: number;
   reactions: number[];
   fastestTradeMs: number | null;
+  /** Per stage (index 0 = stage 1): opponents shown and opponents hit, for playtest numbers. */
+  stagePeeks: number[];
+  stageHits: number[];
 }
 
 export const POINTS = {
@@ -127,6 +130,8 @@ export class Session {
     bestStreak: 0,
     reactions: [],
     fastestTradeMs: null,
+    stagePeeks: STAGES.map(() => 0),
+    stageHits: STAGES.map(() => 0),
   };
 
   constructor(opts: { seed: number; anchors: number; now: number }) {
@@ -214,6 +219,7 @@ export class Session {
       };
       this.current = peek;
       this.stats.peeks++;
+      this.stats.stagePeeks[peek.stage - 1]++;
       if (peek.kind === "trade") this.stats.trades++;
       out.push({ type: "cue", peek });
     }
@@ -271,6 +277,7 @@ export class Session {
     const st = this.stats;
     st.score += points;
     st.hits++;
+    st.stageHits[cur.stage - 1]++;
     if (hit.zone === "head") st.heads++;
     if (preAimed) st.preAimed++;
     st.reactions.push(reactionMs);
