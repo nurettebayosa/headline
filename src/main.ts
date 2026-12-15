@@ -47,6 +47,17 @@ const ui = {
   play: $<HTMLButtonElement>("play"),
 };
 
+/*
+ * Test switches, read once from the URL and harmless in a real booth (nobody types a query string
+ * on a kiosk): ?speed=N runs the game clock N times faster; ?soak=N makes a bot play N full runs
+ * in a row through the real end screen, idle save and title, logging memory and frame times.
+ */
+const params = new URLSearchParams(location.search);
+const SPEED = Math.min(40, Math.max(1, Number(params.get("speed")) || 1));
+const SOAK = Math.max(0, Math.floor(Number(params.get("soak")) || 0));
+const T0 = performance.now();
+const clock = () => (SPEED === 1 ? performance.now() : T0 + (performance.now() - T0) * SPEED);
+
 /** Attract mode starts after this long on the title screen with nobody touching anything. */
 const ATTRACT_AFTER_MS = 20_000;
 /** Score screen with no input for this long: save under FAN and go back to the title. */
@@ -59,15 +70,15 @@ const PRE_AIM_PX = () => Math.max(26, Math.min(view.w, view.h) * 0.035);
 type Mode =
   | { kind: "title"; since: number }
   | { kind: "attract"; session: Session; bot: Bot }
-  | { kind: "run"; session: Session }
+  | { kind: "run"; session: Session; bot?: Bot }
   | { kind: "end"; summary: Summary; entry: Entry; since: number; saved: boolean; savedAt: number };
 
-let mode: Mode = { kind: "title", since: performance.now() };
+let mode: Mode = { kind: "title", since: clock() };
 const view = { w: 1, h: 1 };
 const cursor = { x: -100, y: -100, seen: false };
 let preAimed = new Set<number>();
 let lastLive = 0;
-let lastFrame = performance.now();
+let lastFrame = clock();
 type ShotLog = { sinceReveal: number | null; beforeHide: number | null; picked: string | null; hit: boolean; kind: string | null; stage: number };
 let lastShot: ShotLog | null = null;
 
@@ -85,8 +96,8 @@ window.addEventListener("pointermove", (ev) => {
   cursor.x = ev.clientX;
   cursor.y = ev.clientY;
   cursor.seen = true;
-  if (mode.kind === "title") mode.since = performance.now();
-  if (mode.kind === "end") mode.since = performance.now();
+  if (mode.kind === "title") mode.since = clock();
+  if (mode.kind === "end") mode.since = clock();
 });
 
 canvas.addEventListener("pointerdown", (ev) => {
@@ -94,7 +105,7 @@ canvas.addEventListener("pointerdown", (ev) => {
   sfx.unlock();
   cursor.x = ev.clientX;
   cursor.y = ev.clientY;
-  if (mode.kind === "run") fire(mode.session, cursor.x, cursor.y, performance.now(), false);
+  if (mode.kind === "run") fire(mode.session, cursor.x, cursor.y, clock(), false);
   else if (mode.kind === "attract" || mode.kind === "title") startRun();
 });
 ui.play.addEventListener("click", () => {
@@ -119,10 +130,11 @@ function newSession(now: number) {
   return new Session({ seed: (Math.random() * 2 ** 31) >>> 0, anchors: ANCHORS.length, now });
 }
 
-function startRun() {
-  const now = performance.now();
+function startRun(bot = false) {
+  const now = clock();
   resetRunUi();
-  mode = { kind: "run", session: newSession(now) };
+  const session = newSession(now);
+  mode = bot ? { kind: "run", session, bot: new Bot(session.seed) } : { kind: "run", session };
   ui.title.hidden = true;
   ui.end.hidden = true;
   ui.demoTag.hidden = true;
@@ -144,17 +156,17 @@ function resetRunUi() {
 }
 
 function toTitle() {
+  const t = performance.now();
   resetRunUi();
-  mode = { kind: "title", since: performance.now() };
+  mode = { kind: "title", since: clock() };
   ui.title.hidden = false;
   ui.end.hidden = true;
   ui.hud.hidden = true;
   ui.demoTag.hidden = true;
   document.body.classList.remove("playing");
   announce({ type: "idle" });
-  if (import.meta.env.DEV) (window as unknown as { __world: World }).__world = world;
-
-void renderToday();
+  void renderToday();
+  if (SOAK) soak.titleMs = performance.now() - t;
 }
 
 function startAttract(now: number) {
@@ -231,7 +243,7 @@ function drive(session: Session, now: number, quiet: boolean, bot?: Bot) {
         world.setPeek(null);
       } else if (p.kind === "over") {
         world.setPeek(null);
-        if (bot) {
+        if (mode.kind === "attract") {
           // The demo loops: a fresh bot run, still no input needed.
           startAttract(now);
         } else {
@@ -356,7 +368,7 @@ async function save(name: string) {
   if (mode.kind !== "end" || mode.saved) return;
   const m = mode;
   m.saved = true;
-  m.savedAt = performance.now();
+  m.savedAt = clock();
   m.entry.name = cleanName(name || "FAN");
   await saveEntry(m.entry);
   const list = await allEntries();
@@ -374,9 +386,7 @@ async function renderToday() {
     : `<li class="empty">Be the first on the board.</li>`;
 }
 listen(() => {
-  if (mode.kind === "title") if (import.meta.env.DEV) (window as unknown as { __world: World }).__world = world;
-
-void renderToday();
+  if (mode.kind === "title") void renderToday();
 });
 
 // ---------- attract-mode bot ----------
@@ -431,16 +441,77 @@ class Bot {
   }
 }
 
+// ---------- soak test (?soak=N) ----------
+type SoakRow = {
+  run: number;
+  score: number;
+  heapMB: number | null;
+  frameP95: number;
+  frameP99: number;
+  frameWorst: number;
+  resetMs: number;
+  geometries: number;
+  textures: number;
+  programs: number;
+  sceneObjects: number;
+};
+const soak = { done: 0, closed: false, frames: [] as number[], lastReal: 0, score: 0, titleMs: 0, startMs: 0, rows: [] as SoakRow[] };
+
+function soakRecord() {
+  const f = [...soak.frames].sort((a, b) => a - b);
+  const q = (p: number) => (f.length ? f[Math.min(f.length - 1, Math.floor(f.length * p))] : 0);
+  let objects = 0;
+  world.scene.traverse(() => objects++);
+  const heap = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize;
+  soak.rows.push({
+    run: soak.done,
+    score: soak.score,
+    heapMB: heap ? Math.round((heap / 2 ** 20) * 10) / 10 : null,
+    frameP95: Math.round(q(0.95) * 10) / 10,
+    frameP99: Math.round(q(0.99) * 10) / 10,
+    frameWorst: Math.round((f[f.length - 1] ?? 0) * 10) / 10,
+    resetMs: Math.round((soak.titleMs + soak.startMs) * 100) / 100,
+    geometries: world.renderer.info.memory.geometries,
+    textures: world.renderer.info.memory.textures,
+    programs: world.renderer.info.programs?.length ?? 0,
+    sceneObjects: objects,
+  });
+}
+
+/** On the title: log the run that just finished (after its full reset), then start the next. */
+function soakNext() {
+  if (soak.done > 0) soakRecord();
+  if (soak.done >= SOAK) {
+    soak.closed = true;
+    return;
+  }
+  const t = performance.now();
+  startRun(true);
+  soak.startMs = performance.now() - t;
+  soak.done++;
+  soak.frames = [];
+  soak.lastReal = 0;
+}
+
+function soakFrame(real: number, session: Session) {
+  if (soak.lastReal) soak.frames.push(real - soak.lastReal);
+  soak.lastReal = real;
+  soak.score = session.stats.score;
+}
+(window as unknown as { __soak: typeof soak }).__soak = soak;
+
 // ---------- frame loop ----------
 function frame() {
-  const now = performance.now();
+  const realNow = performance.now();
+  const now = clock();
   const dt = Math.min(0.05, (now - lastFrame) / 1000);
   lastFrame = now;
   let guides = false;
 
   switch (mode.kind) {
     case "title":
-      if (now - mode.since > ATTRACT_AFTER_MS) startAttract(now);
+      if (SOAK && !soak.closed) soakNext();
+      else if (now - mode.since > ATTRACT_AFTER_MS) startAttract(now);
       break;
     case "attract": {
       const { session, bot } = mode;
@@ -454,7 +525,9 @@ function frame() {
     }
     case "run": {
       const session = mode.session;
-      drive(session, now, false);
+      if (mode.bot) mode.bot.update(now, session);
+      drive(session, now, !!mode.bot, mode.bot);
+      if (SOAK) soakFrame(realNow, session);
       guides = stageGuides(session);
       if (now - lastLive > 250 && mode.kind === "run") {
         lastLive = now;
@@ -469,7 +542,7 @@ function frame() {
       break;
   }
 
-  const aim = mode.kind === "attract" ? mode.bot.pos : cursor;
+  const aim = mode.kind === "attract" || (mode.kind === "run" && mode.bot) ? mode.bot!.pos : cursor;
   ui.cross.style.transform = `translate(${aim.x}px, ${aim.y}px)`;
   if (ui.cross.classList.contains("hot") && Math.random() < 0.08) ui.cross.classList.remove("hot");
   world.update(now, dt, guides);
@@ -493,7 +566,7 @@ window.__hta = {
     if (mode.kind !== "run" || !mode.session.current) return null;
     const p = mode.session.current;
     const h = world.headOnScreen(p.anchor, view.w, view.h);
-    const now = performance.now();
+    const now = clock();
     return { ...h, live: now >= p.revealAt + 90 && now < p.hideAt, left: Math.round(p.hideAt - now) };
   },
   pick: (x, y) => world.pick(x, y, view.w, view.h)?.zone ?? null,

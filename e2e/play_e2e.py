@@ -22,7 +22,8 @@ def check(ok, what):
     if not ok: fails.append(what)
 
 with sync_playwright() as p:
-    b = p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
+    # Real GPU through ANGLE: the default headless SwiftShader runs this scene at about 9 fps.
+    b = p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required", "--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"])
     ctx = b.new_context(viewport={"width": 1600, "height": 900})
     errors = []
     board = ctx.new_page(); board.on("pageerror", lambda e: errors.append("board: " + str(e)))
