@@ -22,6 +22,7 @@ body.cardpage {
 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .actions .btn { min-height: 52px; font-size: 22px; white-space: nowrap; text-decoration: none; cursor: pointer; }
 .actions .btn.play { min-width: 0; padding: 0 12px; animation: none; font-size: 22px; }
+.actions .btn.save { grid-column: 1 / -1; background: var(--sky); font-size: 20px; }
 .broken .actions { grid-template-columns: 1fr; }
 .broken h1 { margin: 0; font: 800 italic 30px/1.05 var(--display); text-transform: uppercase; }
 .fine { margin: 0; font-size: 14px; color: var(--muted); }

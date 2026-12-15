@@ -36,7 +36,7 @@ add the most points next time ("Park your crosshair where the head will be befor
 
 **A card to take home.** After saving, the score screen shows a QR code. The phone camera opens the
 player's skill card: initials, score, rank that day, the six numbers and the coaching line, with a
-share button. The whole card rides in the link's `#fragment` (about 80 characters), so the booth
+share button and a "Save image for your story" button that draws a 1080x1920 PNG on the phone itself. The whole card rides in the link's `#fragment` (about 80 characters), so the booth
 needs no server and no Wi-Fi, and the fragment never leaves the phone. The QR encoder is about 250
 lines in the repo with no dependency; the e2e reads the code off the screen with OpenCV and opens
 the card it points to. On a touch screen, where the player already holds the phone, the code

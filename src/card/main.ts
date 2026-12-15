@@ -6,6 +6,7 @@ import "../style.css";
 import "./card.css";
 import { decodeCard, summaryOf } from "../core/card";
 import { coachTip } from "../core/coach";
+import { storyImage } from "./story";
 
 /** The phone side of the QR on the score screen: everything comes from the #fragment. */
 const $ = (id: string) => document.getElementById(id)!;
@@ -43,6 +44,28 @@ if (!card) {
   }
   $("c-tip").textContent = coachTip(summaryOf(card));
   document.title = `${card.name} · ${fmt(card.score)} · Headline`;
+
+  const save = $("c-save") as HTMLButtonElement;
+  save.addEventListener("click", async () => {
+    save.disabled = true;
+    try {
+      const blob = await storyImage(card, $("c-rank").textContent ?? "", $("c-tip").textContent ?? "");
+      const file = new File([blob], `headline-${card.name}-${card.day}.png`, { type: "image/png" });
+      // Phones: the share sheet saves to photos or posts straight to a story. Elsewhere: a download.
+      if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
+      else {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = file.name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      }
+    } catch {
+      /* the share sheet was closed */
+    } finally {
+      save.disabled = false;
+    }
+  });
 
   const share = $("c-share") as HTMLButtonElement;
   share.addEventListener("click", async () => {

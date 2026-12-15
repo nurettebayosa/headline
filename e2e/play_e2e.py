@@ -24,7 +24,7 @@ def check(ok, what):
 with sync_playwright() as p:
     # Real GPU through ANGLE: the default headless SwiftShader runs this scene at about 9 fps.
     b = p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required", "--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"])
-    ctx = b.new_context(viewport={"width": 1600, "height": 900})
+    ctx = b.new_context(viewport={"width": 1600, "height": 900}, accept_downloads=True)
     errors = []
     board = ctx.new_page(); board.on("pageerror", lambda e: errors.append("board: " + str(e)))
     board.goto(URL + "/board", wait_until="networkidle")
@@ -102,6 +102,13 @@ with sync_playwright() as p:
     cardp.goto(URL + "/card#" + shown_link.split("#", 1)[1], wait_until="networkidle")
     check(cardp.locator("#c-name").inner_text() == "QAE" and cardp.locator("#c-score").inner_text().replace(",", "") == str(score),
           "the card page shows the player's name and score")
+    with cardp.expect_download() as dl:
+        cardp.click("#c-save")
+    png = dl.value.path()
+    with open(png, "rb") as f:
+        head = f.read(24)
+    w, h = int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
+    check(head[:8] == b"\x89PNG\r\n\x1a\n" and (w, h) == (1080, 1920), f"Save image gives a 1080x1920 story PNG ({w}x{h})")
     cardp.goto("about:blank"); cardp.goto(URL + "/card#1.QAE.junk", wait_until="networkidle")
     check(cardp.locator("#broken").is_visible(), "a broken card link says so")
     cardp.close()
