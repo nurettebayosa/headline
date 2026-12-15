@@ -3,6 +3,8 @@ Booth soak test: a bot plays N full runs in a row in one page, the way a booth d
 score screen, nobody types (the idle timer saves the score as FAN), confirmation, title, next run.
 The game clock runs SPEED times faster; frame times are real. After each full reset the page logs
 JS heap, frame-time p95/p99/worst, the cost of the reset, and the renderer's live GPU objects.
+The board runs alongside in the same browser, receiving every save and replaying every best moment;
+its heap is sampled every 25 runs.
 
 Run: npm run dev -- --port 5181 (or a production build: npm run build && npx vite preview --port 5181)
      python e2e/soak.py [runs=500] [speed=20]
@@ -20,20 +22,29 @@ GPU = ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist", "--enable-
 
 with sync_playwright() as p:
     b = p.chromium.launch(args=GPU)
-    pg = b.new_page(viewport={"width": 1600, "height": 900})
+    ctx = b.new_context(viewport={"width": 1600, "height": 900})
     errors = []
+    # The second screen runs all day too: it gets every save and replays every best moment.
+    board = ctx.new_page(); board.on("pageerror", lambda e: errors.append("board: " + str(e)))
+    board.goto(f"{URL}/board", wait_until="networkidle")
+    pg = ctx.new_page()
     pg.on("pageerror", lambda e: errors.append(str(e)))
     pg.goto(f"{URL}/?soak={RUNS}&speed={SPEED}", wait_until="networkidle")
     renderer = pg.evaluate("() => { const c = document.createElement('canvas').getContext('webgl2'); const d = c.getExtension('WEBGL_debug_renderer_info'); return d ? c.getParameter(d.UNMASKED_RENDERER_WEBGL) : '?' }")
-    t0 = time.time(); last = -1
+    BOARD_JS = """() => { let n = 0; return { heapMB: Math.round(performance.memory.usedJSHeapSize / 1048576 * 10) / 10,
+        replay: !document.getElementById('replay').hidden, rows: document.querySelectorAll('#board-list li').length } }"""
+    t0 = time.time(); last = -1; board_log = []
     while True:
         st = pg.evaluate("() => ({ done: window.__soak.done, closed: window.__soak.closed, rows: window.__soak.rows.length })")
         if st["rows"] != last and st["rows"] % 25 == 0:
-            print(f"{st['rows']:>4}/{RUNS} runs logged, {time.time() - t0:.0f} s", flush=True)
+            bs = board.evaluate(BOARD_JS); bs["run"] = st["rows"]; board_log.append(bs)
+            print(f"{st['rows']:>4}/{RUNS} runs logged, {time.time() - t0:.0f} s, board heap {bs['heapMB']} MB", flush=True)
             last = st["rows"]
         if st["closed"] or time.time() - t0 > RUNS * 30 + 120: break
         pg.wait_for_timeout(2000)
     rows = pg.evaluate("() => window.__soak.rows")
+    board.wait_for_timeout(1500)
+    bs = board.evaluate(BOARD_JS); bs["run"] = len(rows); board_log.append(bs)
     b.close()
 
 with open(os.path.join(OUT, "soak.csv"), "w", newline="") as f:
@@ -55,15 +66,20 @@ summary = {
     "resetMs_max": max(r["resetMs"] for r in rows),
     "geometries": sorted({r["geometries"] for r in rows}), "textures": sorted({r["textures"] for r in rows}),
     "programs": sorted({r["programs"] for r in rows}), "sceneObjects": sorted({r["sceneObjects"] for r in rows}),
+    "boardHeapMB": [r["heapMB"] for r in board_log],
+    "boardReplayShown": board_log[-1]["replay"],
     "pageErrors": errors[:5],
 }
-json.dump({"summary": summary, "rows": rows}, open(os.path.join(OUT, "soak.json"), "w"), indent=1)
+json.dump({"summary": summary, "rows": rows, "board": board_log}, open(os.path.join(OUT, "soak.json"), "w"), indent=1)
 print(json.dumps(summary, indent=1))
 
 fails = []
 if n < RUNS: fails.append(f"only {n} of {RUNS} runs finished")
 if errors: fails.append("page errors")
 if heap_last > heap_first * 1.5 + 5: fails.append(f"heap grew {heap_first:.1f} -> {heap_last:.1f} MB")
+bh = [r["heapMB"] for r in board_log]
+if len(bh) > 4 and mean(bh[-2:]) > mean(bh[1:3]) * 1.5 + 5: fails.append(f"board heap grew {bh[1]} -> {bh[-1]} MB")
+if not summary["boardReplayShown"]: fails.append("the board never showed a replay")
 for key in ("geometries", "textures", "sceneObjects"):
     if len(summary[key]) > 2: fails.append(f"{key} keep changing: {summary[key]}")
 print("\n" + ("FAIL: " + "; ".join(fails) if fails else "all ok"))
