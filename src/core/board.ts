@@ -1,0 +1,78 @@
+/**
+ * The booth leaderboard, as pure functions. Storage (IndexedDB) and the live link to the
+ * second screen (BroadcastChannel) live in src/board/store.ts; nothing here needs a network.
+ */
+export interface Entry {
+  id: string;
+  name: string;
+  score: number;
+  /** Local calendar day of the event, "2027-01-12". */
+  day: string;
+  at: number;
+  medianReactionMs: number | null;
+  preAimRate: number;
+  accuracy: number;
+}
+
+export const NAME_LEN = 3;
+export const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+
+/** Local day, not UTC: a booth in Los Angeles must not roll over to tomorrow at 4 pm. */
+export function dayKey(t: number, tzOffsetMin = new Date(t).getTimezoneOffset()): string {
+  const d = new Date(t - tzOffsetMin * 60_000);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Higher score first; on a tie the faster median reaction, then whoever got there first. */
+export function compare(a: Entry, b: Entry): number {
+  if (b.score !== a.score) return b.score - a.score;
+  const ra = a.medianReactionMs ?? Infinity;
+  const rb = b.medianReactionMs ?? Infinity;
+  if (ra !== rb) return ra - rb;
+  return a.at - b.at;
+}
+
+export function top(entries: readonly Entry[], n: number, day?: string): Entry[] {
+  return entries.filter((e) => day === undefined || e.day === day).sort(compare).slice(0, n);
+}
+
+/** 1-based rank the entry would take among the day's entries (itself included or not). */
+export function rankOf(entries: readonly Entry[], e: Entry): number {
+  return entries.filter((x) => x.day === e.day && x.id !== e.id && compare(x, e) < 0).length + 1;
+}
+
+// Three letters is enough to spell most of what a booth does not want on a big screen.
+// Kept short and in code on purpose: staff can still remove any name from the panel.
+const BLOCKED = new Set(
+  ["ASS", "FUK", "FUC", "FCK", "KKK", "NIG", "NGR", "SEX", "CUM", "DIK", "DIC", "COK", "TIT", "FAG", "WTF", "NAZ", "PUS", "SUK", "XXX", "KYS", "PNS", "VAG", "BCH", "SHT"].map(
+    (s) => s.toUpperCase(),
+  ),
+);
+// Identity words are not on the list: they are not insults, and blocking them would say they were.
+
+export function cleanName(raw: string): string {
+  const name = raw
+    .toUpperCase()
+    .split("")
+    .filter((c) => ALPHABET.includes(c))
+    .join("")
+    .slice(0, NAME_LEN)
+    .padEnd(NAME_LEN, "_");
+  const letters = name.replace(/0/g, "O").replace(/1/g, "I").replace(/3/g, "E").replace(/4/g, "A").replace(/5/g, "S").replace(/7/g, "T");
+  return BLOCKED.has(letters) ? "???" : name;
+}
+
+export function toCsv(entries: readonly Entry[]): string {
+  const head = "day,rank,name,score,median_reaction_ms,pre_aim_rate,accuracy,time";
+  const byDay = new Map<string, Entry[]>();
+  for (const e of entries) byDay.set(e.day, [...(byDay.get(e.day) ?? []), e]);
+  const rows: string[] = [];
+  for (const [day, list] of [...byDay].sort(([a], [b]) => a.localeCompare(b))) {
+    list.sort(compare).forEach((e, i) =>
+      rows.push(
+        [day, i + 1, e.name, e.score, e.medianReactionMs ?? "", e.preAimRate.toFixed(3), e.accuracy.toFixed(3), new Date(e.at).toISOString()].join(","),
+      ),
+    );
+  }
+  return [head, ...rows].join("\n") + "\n";
+}

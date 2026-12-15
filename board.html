@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0b1524" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <title>Hold the Angle · Leaderboard</title>
+  </head>
+  <body class="board">
+    <header class="board-head">
+      <h1>Hold the <span>Angle</span></h1>
+      <p id="board-day"></p>
+    </header>
+    <main class="board-main">
+      <section class="board-top" aria-labelledby="top-h">
+        <h2 id="top-h">Today's top 10</h2>
+        <ol id="board-list"></ol>
+      </section>
+      <aside class="board-side">
+        <section class="live card idle" id="live" aria-live="polite">
+          <h2>On the range</h2>
+          <p id="live-score">Waiting for the next player</p>
+          <p id="live-meta"></p>
+        </section>
+        <section class="card latest">
+          <h2>Latest</h2>
+          <p id="latest">–</p>
+        </section>
+        <section class="card alltime">
+          <h2>Best this event</h2>
+          <p id="alltime">–</p>
+        </section>
+        <p class="board-cta">Step up. 90 seconds. Beat the board.</p>
+      </aside>
+    </main>
+    <dialog id="staff" aria-labelledby="staff-h">
+      <h2 id="staff-h">Staff panel</h2>
+      <p class="staff-note">Ctrl + Shift + S toggles this panel. Changes show on every screen at once.</p>
+      <div class="staff-actions">
+        <button class="btn" id="csv">Export CSV</button>
+        <button class="btn ghost" id="reset-day">Clear today</button>
+        <button class="btn ghost" id="close-staff">Close</button>
+      </div>
+      <ol id="staff-list"></ol>
+    </dialog>
+    <script type="module" src="/src/board/main.ts"></script>
+  </body>
+</html>

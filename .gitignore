@@ -1,0 +1,11 @@
+node_modules
+dist
+*.local
+.env*
+# GRID hackathon data is licensed for this project only and must never be committed
+*.zst
+*.jsonl
+grid-data/
+test-results/
+playwright-report/
+__pycache__/

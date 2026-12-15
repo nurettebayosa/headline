@@ -1,0 +1,93 @@
+"""
+End-to-end check of the booth, through the real pages in a real browser, the way a player and the
+staff use it: the board on one tab, the game on another, in the same browser profile.
+
+1. Every one of the six angles can be hit on the head when the opponent is out (a wrong `dir` once
+   hid a whole angle inside its own cover).
+2. A full run with a bot that aims where a pre-aimed player would and clicks after the reveal:
+   every click must land, even at the 8-10 fps of a headless browser, and the run must reach the
+   score screen.
+3. Three initials, save, the title comes back on its own, and today's list has the name.
+4. The board tab showed the run live and lists the saved score.
+
+Run: npm run dev -- --port 5181, then  python e2e/play_e2e.py   (URL=... to point elsewhere)
+"""
+import os, sys, time
+from playwright.sync_api import sync_playwright
+
+URL = os.environ.get("URL", "http://localhost:5181")
+fails = []
+def check(ok, what):
+    print(("ok   " if ok else "FAIL ") + what)
+    if not ok: fails.append(what)
+
+with sync_playwright() as p:
+    b = p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
+    ctx = b.new_context(viewport={"width": 1600, "height": 900})
+    errors = []
+    board = ctx.new_page(); board.on("pageerror", lambda e: errors.append("board: " + str(e)))
+    board.goto(URL + "/board", wait_until="networkidle")
+    game = ctx.new_page(); game.on("pageerror", lambda e: errors.append("game: " + str(e)))
+    game.goto(URL + "/", wait_until="networkidle"); game.wait_for_timeout(1200)
+
+    # 1. every angle, opponent fully out (needs the dev build, where the world is exposed)
+    if game.evaluate("() => !!window.__world"):
+        game.evaluate("() => { document.getElementById('title').hidden = true }")
+        for i in range(6):
+            game.evaluate("""(i) => { const n = performance.now();
+              window.__world.setPeek({ id: 9000 + i, stage: 1, kind: 'hold', anchor: i, cueAt: n - 500, revealAt: n - 300, hideAt: n + 60000 }) }""", i)
+            game.wait_for_timeout(300)
+            z = game.evaluate("(i) => { const h = window.__world.headOnScreen(i, innerWidth, innerHeight); return window.__hta.pick(h.x, h.y) }", i)
+            check(z == "head", f"angle {i}: a click on the head hits the head (got {z})")
+        game.evaluate("() => window.__world.setPeek(null)")
+        game.reload(wait_until="networkidle"); game.wait_for_timeout(1000)
+    else:
+        print("skip angles: not a dev build")
+
+    # 2. a full run
+    game.click("#play")
+    t0 = time.time(); shots = []; live_seen = None
+    while time.time() - t0 < 130:
+        if game.evaluate("() => window.__hta.mode()") == "end": break
+        pk = game.evaluate("() => window.__hta.peek()")
+        if pk:
+            game.mouse.move(pk["x"], pk["y"])
+            if pk["live"] and pk["left"] > 220:
+                game.mouse.down(); game.mouse.up(); game.wait_for_timeout(60)
+                shots.append(game.evaluate("() => window.__hta.lastShot()"))
+                game.wait_for_timeout(90)
+        if live_seen is None and time.time() - t0 > 20:
+            live_seen = board.locator("#live-score").inner_text()
+        game.wait_for_timeout(30)
+    check(game.evaluate("() => window.__hta.mode()") == "end", f"the run reached the score screen in {time.time() - t0:.0f} s")
+    # A headless browser runs at about 9 fps, so the bot's click can arrive after the opponent has
+    # started ducking back (the last 110 ms) or is gone. Those misses are fair; every click that
+    # arrived while the head was fully out must land.
+    out = [s for s in shots if s and s["beforeHide"] is not None and s["sinceReveal"] >= 0 and s["beforeHide"] >= 110]
+    late = len(shots) - len(out)
+    check(len(out) > 40 and all(s["hit"] and s["picked"] == "head" for s in out),
+          f"every click on a head that was out landed on the head ({sum(s['hit'] for s in out)}/{len(out)}; {late} bot clicks came late)")
+    check(bool(live_seen) and any(c.isdigit() for c in live_seen), f"the board showed the run live ({live_seen!r})")
+    score = game.evaluate("() => window.__hta.score()")
+    check(game.locator("#end-score").inner_text().replace(",", "").strip().startswith(str(score)[:3]), f"score screen shows {score}")
+
+    # 3. initials and save
+    for k in "QAE":
+        game.locator("#keys button", has_text=k).filter(has_text=k).first.click()
+    game.click("#save"); game.wait_for_timeout(600)
+    check("QAE" in game.locator("#after").inner_text(), "the confirmation names the player")
+    game.wait_for_timeout(7600)
+    check(game.evaluate("() => window.__hta.mode()") == "title", "the title came back on its own")
+    check("QAE" in game.locator("#today-list").inner_text(), "today's list on the title has the name")
+
+    # 4. the board
+    board.wait_for_timeout(500)
+    check("QAE" in board.locator("#board-list").inner_text(), "the board lists the saved score")
+    board.wait_for_timeout(2500)
+    check(board.locator("#live").evaluate("e => e.classList.contains('idle')"), "the live panel went back to idle")
+
+    check(not errors, "no page errors" + (": " + "; ".join(errors) if errors else ""))
+    b.close()
+
+print(f"\n{len(fails)} failed" if fails else "\nall ok")
+sys.exit(1 if fails else 0)
