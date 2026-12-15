@@ -4,8 +4,12 @@ A 90-second booth game that trains the two habits that win rounds in a tactical 
 **crosshair placement** (your aim is already where a head will appear) and **trading**
 (when a teammate goes down, you punish the shooter before they hide again).
 
-Anyone can play it with a mouse in the time it takes to queue for it: no install, no account,
-no tutorial. The first target explains itself.
+Anyone can play it with a mouse, or by tapping on a phone, in the time it takes to queue for it:
+no install, no account, no tutorial. The title screen is the lesson: an opponent peeking from cover
+with a reticle locked on the head.
+
+The look is a cel-shaded rooftop at golden hour: three flat light bands, warm mauve shade instead of
+grey, ink outlines, and only the figures in full colour so a head always reads against the site.
 
 **Play:** https://headline-booth.vercel.app · **Board:** https://headline-booth.vercel.app/board (open it in the same browser, ideally on a second screen)
 
