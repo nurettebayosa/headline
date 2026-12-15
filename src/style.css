@@ -158,7 +158,16 @@ body.touch #crosshair { display: none; }
 .keys-actions { display: flex; justify-content: center; gap: 12px; margin-top: 14px; }
 .keys-actions .btn { min-width: 150px; }
 #save { background: var(--sun); }
-.after { margin: 6px 0 0; font-size: 22px; }
+.take { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: center; text-align: left; }
+.qr { width: clamp(120px, 22vh, 220px); aspect-ratio: 1; padding: 0; border-radius: 12px; overflow: hidden; background: #fff; }
+.qr svg { display: block; width: 100%; height: 100%; }
+.take-text { display: grid; gap: 10px; justify-items: start; }
+body.touch .take { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+body.touch .take-text { justify-items: center; }
+#card-link { text-decoration: none; background: var(--sun); }
+.after { margin: 0; font: 800 italic clamp(22px, 2.4vw, 30px)/1.05 var(--display); text-transform: uppercase; color: var(--sun); }
+.take-how { margin: 0; font-size: 17px; line-height: 1.35; color: var(--muted); }
+.take-how b { color: var(--ink); font-weight: 600; }
 
 .mute { position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); z-index: 60; min-height: 40px; padding: 8px 14px; border: 1px solid var(--pill-line); border-radius: 10px; background: var(--pill); font-size: 14px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); }
 body.playing .mute { opacity: 0.4; }
@@ -168,7 +177,7 @@ body.touch .mute { min-height: 44px; }
 @media (min-aspect-ratio: 5/4) and (min-width: 640px) {
   .end-card { width: min(1100px, 100%); display: grid; grid-template-columns: 1.15fr 1fr; column-gap: clamp(18px, 3vw, 36px); align-items: start; }
   .end-card > .kicker, .end-card > h2, .end-card > .skills, .end-card > .coach { grid-column: 1; }
-  .end-card > .initials, .end-card > .after { grid-column: 2; grid-row: 1 / span 4; align-self: center; margin-top: 18px; }
+  .end-card > .initials, .end-card > .take { grid-column: 2; grid-row: 1 / span 4; align-self: center; margin-top: 18px; }
   .keys { grid-template-columns: repeat(9, 1fr); }
 }
 @media (max-height: 880px) { .skills dd span { display: none; } }
@@ -184,6 +193,8 @@ body.touch .mute { min-height: 44px; }
   .skills { grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .skills > div { padding: 8px 6px; }
   .coach { font-size: 16px; }
+  .take { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+  .take-text { justify-items: center; }
   /* Keep the bottom row clear of the sound button. */
   #title { padding-bottom: max(64px, calc(env(safe-area-inset-bottom) + 58px)); }
 }

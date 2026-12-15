@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#2f62ad" />
+    <meta name="description" content="A skill card from Headline, a 90-second crosshair placement and trading drill." />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <title>Headline · Skill card</title>
+  </head>
+  <body class="cardpage">
+    <main class="sheet" id="sheet" hidden>
+      <header class="sheet-head">
+        <p class="wordmark">Headline</p>
+        <p class="kicker">Skill card · <time id="c-day"></time></p>
+      </header>
+      <section class="who">
+        <h1 id="c-name"></h1>
+        <p class="score"><output id="c-score"></output><span>points</span></p>
+        <p class="rank" id="c-rank"></p>
+      </section>
+      <dl class="stats" id="c-stats"></dl>
+      <p class="tip" id="c-tip"></p>
+      <div class="actions">
+        <a class="btn play" href="/">Play again</a>
+        <button class="btn ghost" id="c-share" type="button">Share</button>
+      </div>
+      <p class="fine">Your card lives in this link. Nothing was uploaded.</p>
+    </main>
+    <main class="sheet broken" id="broken" hidden>
+      <p class="wordmark">Headline</p>
+      <h1>This card link is incomplete</h1>
+      <p class="tip">Scan the code on the score screen again, or play a run here.</p>
+      <div class="actions"><a class="btn play" href="/">Play the drill</a></div>
+    </main>
+    <script type="module" src="/src/card/main.ts"></script>
+  </body>
+</html>

@@ -10,6 +10,8 @@ import { ALPHABET, NAME_LEN, cleanName, dayKey, rankOf, top, type Entry } from "
 import { allEntries, announce, listen, saveEntry } from "./board/store";
 import { mulberry32 } from "./core/rng";
 import { coachTip } from "./core/coach";
+import { cardLink, cardOf } from "./core/card";
+import { qrSvg } from "./core/qr";
 import { makeClip, pickBest, type Clip, type HitRecord } from "./core/highlight";
 import { registerOffline } from "./sw-register";
 
@@ -50,6 +52,9 @@ const ui = {
   mute: $<HTMLButtonElement>("mute"),
   play: $<HTMLButtonElement>("play"),
   feed: $("feed"),
+  take: $("take"),
+  qr: $("qr"),
+  next: $<HTMLButtonElement>("next"),
 };
 
 /**
@@ -82,7 +87,8 @@ const ATTRACT_AFTER_MS = 20_000;
 /** Score screen with no input for this long: save under FAN and go back to the title. */
 const END_IDLE_MS = 30_000;
 /** After saving, the confirmation stays this long, then the next player gets a fresh title. */
-const AFTER_SAVE_MS = 7_000;
+/** Long enough to get a phone out and scan the card; "Next player" skips it. */
+const AFTER_SAVE_MS = 20_000;
 /** How close the crosshair must rest to a head, at the reveal, to count as pre-aimed. */
 const PRE_AIM_PX = () => Math.max(26, Math.min(view.w, view.h) * 0.035);
 
@@ -413,7 +419,8 @@ function showEnd(s: Summary, entry: Entry) {
   ui.feed.replaceChildren();
   ui.endScore.textContent = s.score.toLocaleString("en-US");
   ui.initialsWrap.hidden = false;
-  ui.after.hidden = true;
+  ui.take.hidden = true;
+  ui.qr.replaceChildren();
   typed = "";
   renderSlots();
   const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -461,6 +468,9 @@ ui.del.addEventListener("click", () => {
   renderSlots();
 });
 ui.save.addEventListener("click", () => void save(typed));
+ui.next.addEventListener("click", () => {
+  if (mode.kind === "end" && mode.saved) toTitle();
+});
 
 async function save(name: string) {
   if (mode.kind !== "end" || mode.saved) return;
@@ -481,9 +491,15 @@ async function save(name: string) {
   }
   const list = await allEntries();
   const rank = rankOf(list, m.entry);
+  const players = list.filter((e) => e.day === m.entry.day).length;
   ui.initialsWrap.hidden = true;
-  ui.after.hidden = false;
-  ui.after.textContent = `${m.entry.name} is #${rank} today. Next player in a moment.`;
+  ui.after.textContent = `${m.entry.name} is #${rank} today.`;
+  // The skill card rides in the link itself, so the phone needs no account and the booth no server.
+  const link = cardLink(cardOf(m.summary, m.entry.name, rank, Math.max(rank, players), m.entry.day));
+  ui.qr.innerHTML = qrSvg(link);
+  ui.qr.dataset.link = link;
+  $<HTMLAnchorElement>("card-link").href = link;
+  ui.take.hidden = false;
 }
 
 async function renderToday() {

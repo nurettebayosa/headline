@@ -83,8 +83,30 @@ with sync_playwright() as p:
         game.locator("#keys button", has_text=k).filter(has_text=k).first.click()
     game.click("#save"); game.wait_for_timeout(600)
     check("QAE" in game.locator("#after").inner_text(), "the confirmation names the player")
-    game.wait_for_timeout(7600)
-    check(game.evaluate("() => window.__hta.mode()") == "title", "the title came back on its own")
+    # The take-home card: read the QR off the screen with a real decoder, then open the card it points to.
+    game.locator("#qr").screenshot(path=os.path.join(os.path.dirname(os.path.abspath(__file__)), "_qr.png"))
+    qr_text = ""
+    try:
+        import cv2
+        img = cv2.imread(os.path.join(os.path.dirname(os.path.abspath(__file__)), "_qr.png"))
+        img = cv2.resize(img, None, fx=2, fy=2, interpolation=cv2.INTER_NEAREST)
+        for det in (cv2.QRCodeDetector(), cv2.QRCodeDetectorAruco()):
+            qr_text = qr_text or det.detectAndDecode(img)[0]
+    except ImportError:
+        print("skip QR decode: no OpenCV")
+    finally:
+        os.remove(os.path.join(os.path.dirname(os.path.abspath(__file__)), "_qr.png"))
+    shown_link = game.locator("#qr").get_attribute("data-link")
+    check(qr_text == shown_link and "/card#1.QAE." in qr_text, f"the QR on the score screen decodes to the card link ({qr_text[:60]!r})")
+    cardp = ctx.new_page(); cardp.on("pageerror", lambda e: errors.append("card: " + str(e)))
+    cardp.goto(URL + "/card#" + shown_link.split("#", 1)[1], wait_until="networkidle")
+    check(cardp.locator("#c-name").inner_text() == "QAE" and cardp.locator("#c-score").inner_text().replace(",", "") == str(score),
+          "the card page shows the player's name and score")
+    cardp.goto("about:blank"); cardp.goto(URL + "/card#1.QAE.junk", wait_until="networkidle")
+    check(cardp.locator("#broken").is_visible(), "a broken card link says so")
+    cardp.close()
+    game.click("#next"); game.wait_for_timeout(500)
+    check(game.evaluate("() => window.__hta.mode()") == "title", "Next player goes back to the title")
     check("QAE" in game.locator("#today-list").inner_text(), "today's list on the title has the name")
 
     # 4. the board
