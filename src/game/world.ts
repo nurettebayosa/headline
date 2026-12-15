@@ -174,7 +174,7 @@ export class World {
     key.shadow.bias = -0.0004;
     key.shadow.normalBias = 0.02;
     this.scene.add(key);
-    // Back light: a thin bright rim on heads and edges, so a figure reads against any cover.
+    // Backlight: a thin bright rim on heads and edges, so a figure reads against any cover.
     const rim = new THREE.DirectionalLight(0xfff0dc, 0.9);
     rim.position.set(4, 6, -18);
     this.scene.add(rim);

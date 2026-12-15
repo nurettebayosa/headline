@@ -1,7 +1,7 @@
 import type { Summary } from "./session";
 
 /**
- * One line of coaching from the numbers on the score card: the single habit that would add the
+ * One line of coaching from the numbers on the scorecard: the single habit that would add the
  * most points next time. Ordered by what a booth coach would fix first.
  */
 export function coachTip(s: Summary): string {

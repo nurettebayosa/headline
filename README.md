@@ -36,7 +36,7 @@ The game records only the crosshair path and the peek timings (about 3 KB), and 
 re-simulates the moment. That means no video and no network. Before the first save of the day the
 board plays a demo moment, a real run recorded by the same code, so the big screen is never empty.
 
-The score card ends with one line of coaching from the player's own numbers, the habit that would
+The scorecard ends with one line of coaching from the player's own numbers, the habit that would
 add the most points next time ("Park your crosshair where the head will be before they peek").
 
 **A card to take home.** After saving, the score screen shows a QR code. The phone camera opens the
@@ -76,7 +76,7 @@ becomes an "Open your skill card" button.
 |---|---|
 | `tests/session.test.ts` | Timing of the run, determinism per seed, scoring, streaks, a frozen tab. |
 | `tests/site.test.ts` | Every angle is fair: the head is in plain view when out, hidden behind cover when in, and the opponent stands on something and inside nothing. |
-| `tests/soak.test.ts` | 500 runs back to back by five kinds of player, from idle to perfect: every run ends on time, every number on the score card is real, better play always scores higher. |
+| `tests/soak.test.ts` | 500 runs back to back by five kinds of player, from idle to perfect: every run ends on time, every number on the scorecard is real, better play always scores higher. |
 | `tests/highlight.test.ts` | The best moment is picked in the right order, cut and timed correctly, and junk from storage is rejected. |
 | `tests/coach.test.ts` | The coaching line picks the habit a coach would fix first and is never empty. |
 | `e2e/play_e2e.py` | The real pages: every angle can be hit, a full run, initials, save, the QR read back with OpenCV and the card it opens, title, the board updating live, the replay of the player's best moment, and a phone run by tapping. |
@@ -138,6 +138,16 @@ python e2e/soak.py 500 20
 3. Board screen: `chrome --kiosk --app=https://<host>/board` in the same Chrome profile.
 4. Unplug the network if you like; both keep working and stay in sync.
 
+## Working in WebStorm
+
+The repository carries what the IDE needs, so a clone opens ready to run:
+
+- **Run configurations** (`.idea/runConfigurations/`): dev server, build, unit tests, e2e on the local GPU,
+  e2e against the live site, and the 500-run soak.
+- **Inspection profile** (`.idea/inspectionProfiles/Project_Default.xml`). A full inspection pass, what it found
+  and what changed, is in [`docs/inspections.md`](docs/inspections.md): 72 findings to 53, every one left
+  explained. It is also how the service worker got a real type check (`tsconfig.sw.json`, run by `npm run check`).
+
 ## Project layout
 
 ```
@@ -147,7 +157,7 @@ src/game/site.ts      the site as data: cover boxes, the six angles, peek motion
 src/game/world.ts     Three.js scene built from site.ts, picking, figures, lights
 src/game/audio.ts     synthesised sound, footsteps panned to the angle
 src/core/highlight.ts the best moment: pick, cut, slow motion, crosshair path (pure, tested)
-src/core/coach.ts     one line of coaching from the score card (pure, tested)
+src/core/coach.ts     one line of coaching from the scorecard (pure, tested)
 src/core/card.ts      the take-home card packed into a link (pure, tested)
 src/core/qr.ts        QR encoder, byte mode, level M, versions 1–10 (tested)
 src/card/             the phone page that unpacks the card

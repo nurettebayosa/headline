@@ -12,4 +12,8 @@ __pycache__/
 e2e/out/
 
 .vercel
-.env*
+
+# JetBrains: share the run configurations, keep personal IDE state local
+.idea/*
+!.idea/runConfigurations/
+!.idea/inspectionProfiles/

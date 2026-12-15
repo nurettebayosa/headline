@@ -548,7 +548,7 @@ class Bot {
   private moveDur = 1;
   private fireAt = Infinity;
   private target: Peek | null = null;
-  private rng: () => number;
+  private readonly rng: () => number;
 
   constructor(seed: number) {
     this.rng = mulberry32(seed ^ 0x9e3779b9);

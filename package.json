@@ -7,10 +7,10 @@
   "license": "MIT",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && tsc -p tsconfig.sw.json && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit && tsc -p tsconfig.sw.json"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.3.1",

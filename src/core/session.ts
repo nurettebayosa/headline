@@ -104,8 +104,8 @@ export const multiplierFor = (streak: number) => 1 + Math.min(3, Math.floor(stre
 
 export class Session {
   readonly seed: number;
-  private rng: Rng;
-  private anchors: number;
+  private readonly rng: Rng;
+  private readonly anchors: number;
   phase: Phase;
   private stageIndex = 0;
   private nextId = 1;
