@@ -611,6 +611,10 @@ function soakRecord() {
   const q = (p: number) => (f.length ? f[Math.min(f.length - 1, Math.floor(f.length * p))] : 0);
   let objects = 0;
   world.scene.traverse(() => objects++);
+  // Collect first (the soak launches Chromium with --expose-gc), so the sample is what the page
+  // keeps, not how far V8 let garbage pile up before its next sweep. The frame list is reset after
+  // this, so the pause never counts as a game frame.
+  (window as unknown as { gc?: () => void }).gc?.();
   const heap = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize;
   soak.rows.push({
     run: soak.done,
