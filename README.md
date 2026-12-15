@@ -70,7 +70,23 @@ add the most points next time ("Park your crosshair where the head will be befor
 
 ### Soak result
 
-_Filled in from `e2e/out/soak.json` after the 500-run soak._
+![500 runs in a row: heap after each reset returns to the same floor, frame time flat](docs/soak.svg)
+
+500 full runs back to back in one page took 56.5 minutes at 20x game speed, with real frame times. They ran on a
+production build of `1a15f5d` on an integrated AMD Radeon GPU, with the board open alongside and receiving
+every save and every replay.
+
+| | Result |
+|---|---|
+| Runs finished, page errors | 500 of 500, 0 errors |
+| JS heap, lowest point in each block of 50 runs | 5.1–5.9 MB from the first block to the last: no growth after garbage collection |
+| GPU objects after every reset | 39 geometries, 3 textures, 9 shader programs, 55 scene objects, identical in all 500 runs |
+| Frame time | median p95 17.8 ms, p99 18.3 ms (60 Hz display); worst single frame 73.1 ms |
+| Reset between players | median 0.2 ms, worst 0.8 ms |
+| Board heap through 500 saves and replays | 4.8–6.1 MB |
+
+The summary, including the heap floor for each block of 50 runs, is in [`docs/soak-summary.json`](docs/soak-summary.json). To reproduce them, run
+`python e2e/soak.py 500 20`, then `python e2e/soak_chart.py`.
 
 ## Why these rules
 
