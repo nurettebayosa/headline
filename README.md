@@ -7,7 +7,7 @@ A 90-second booth game that trains the two habits that win rounds in a tactical 
 Anyone can play it with a mouse in the time it takes to queue for it: no install, no account,
 no tutorial. The first target explains itself.
 
-**Play:** https://hold-the-angle.vercel.app · **Board:** https://hold-the-angle.vercel.app/board (open it in the same browser, ideally on a second screen)
+**Play:** https://headline-booth.vercel.app · **Board:** https://headline-booth.vercel.app/board (open it in the same browser, ideally on a second screen)
 
 ## How a run goes
 
