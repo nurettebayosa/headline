@@ -134,6 +134,18 @@ with sync_playwright() as p:
     # 4. the board
     board.wait_for_timeout(500)
     check("QAE" in board.locator("#board-list").inner_text(), "the board lists the saved score")
+    # The staff export doubles as a playtest sheet: per-stage hits for this run, and its run number.
+    board.keyboard.press("Control+Shift+S"); board.wait_for_timeout(300)
+    with board.expect_download() as dl:
+        board.click("#csv")
+    rows = [l.split(",") for l in open(dl.value.path(), encoding="utf8").read().strip().split("\n")]
+    head, qae = rows[0], next((r for r in rows[1:] if r[2] == "QAE"), None)
+    ok = qae is not None and head[-7:] == ["s1_hits", "s1_peeks", "s2_hits", "s2_peeks", "s3_hits", "s3_peeks", "run_of_name"]
+    if ok:
+        per = [int(x) for x in qae[8:14]]
+        ok = all(h <= p for h, p in zip(per[0::2], per[1::2])) and sum(per[1::2]) > 0 and qae[14] == "1"
+    check(ok, f"the staff CSV has per-stage hits and the run number ({qae[8:] if qae else 'no row'})")
+    board.keyboard.press("Escape")
     board.wait_for_timeout(2500)
     check(board.locator("#live").evaluate("e => e.classList.contains('idle')"), "the live panel went back to idle")
     check(board.locator("#replay").is_visible() and board.locator("#replay-name").inner_text() == "QAE",
