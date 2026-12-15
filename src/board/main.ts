@@ -6,6 +6,8 @@ import "./board.css";
 import { dayKey, top, toCsv, type Entry } from "../core/board";
 import { allEntries, clearDay, listen, removeEntry } from "./store";
 import { registerOffline } from "../sw-register";
+import { isClip, type Clip } from "../core/highlight";
+import { Replay } from "./replay";
 
 /**
  * The second monitor. It reads the booth's IndexedDB and listens on a BroadcastChannel, so it
@@ -49,12 +51,29 @@ function renderStaff() {
     .join("");
 }
 
+const HIGHLIGHT_KEY = "hold-the-angle-highlight";
+let replay: Replay | null = null;
+function showClip(c: Clip) {
+  replay ??= new Replay($("replay-view"), $("replay-canvas") as HTMLCanvasElement, $("replay-cross"), $("replay-cap"));
+  $("replay-name").textContent = c.name;
+  $("replay").hidden = false;
+  replay.play(c);
+}
+try {
+  const saved = JSON.parse(localStorage.getItem(HIGHLIGHT_KEY) ?? "null");
+  if (isClip(saved)) showClip(saved);
+} catch {
+  /* nothing saved yet, or unreadable: the board works without it */
+}
+
 listen((m) => {
   if (m.type === "live") {
     liveUntil = performance.now() + 2000;
     $("live").classList.remove("idle");
     $("live-score").innerHTML = `<b>${fmt(m.score)}</b>`;
     $("live-meta").textContent = m.stage ? `Stage ${m.stage} of 3 · streak ${m.streak}` : "Get ready";
+  } else if (m.type === "highlight") {
+    if (isClip(m.clip)) showClip(m.clip);
   } else if (m.type === "saved") {
     lastSavedId = m.entry.id;
     void refresh();

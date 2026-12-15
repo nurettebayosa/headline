@@ -9,6 +9,7 @@ import { ALPHABET, NAME_LEN, cleanName, dayKey, rankOf, top, type Entry } from "
 import { allEntries, announce, listen, saveEntry } from "./board/store";
 import { mulberry32 } from "./core/rng";
 import { coachTip } from "./core/coach";
+import { makeClip, pickBest, type Clip, type HitRecord } from "./core/highlight";
 import { registerOffline } from "./sw-register";
 
 /*
@@ -73,7 +74,7 @@ type Mode =
   | { kind: "title"; since: number }
   | { kind: "attract"; session: Session; bot: Bot }
   | { kind: "run"; session: Session; bot?: Bot }
-  | { kind: "end"; summary: Summary; entry: Entry; since: number; saved: boolean; savedAt: number };
+  | { kind: "end"; summary: Summary; entry: Entry; since: number; saved: boolean; savedAt: number; clip: Clip | null };
 
 let mode: Mode = { kind: "title", since: clock() };
 const view = { w: 1, h: 1 };
@@ -81,6 +82,12 @@ const cursor = { x: -100, y: -100, seen: false };
 let preAimed = new Set<number>();
 let lastLive = 0;
 let lastFrame = clock();
+/** The crosshair path of the current run, [t, x, y] per frame, preallocated: a run allocates nothing per frame. */
+const AIM_MAX = 8000;
+const aimBuf = new Float64Array(AIM_MAX * 3);
+let aimCount = 0;
+const hitLog: HitRecord[] = [];
+const HIGHLIGHT_KEY = "hold-the-angle-highlight";
 type ShotLog = { sinceReveal: number | null; beforeHide: number | null; picked: string | null; hit: boolean; kind: string | null; stage: number };
 let lastShot: ShotLog | null = null;
 
@@ -137,6 +144,8 @@ function startRun(bot = false) {
   resetRunUi();
   const session = newSession(now);
   mode = bot ? { kind: "run", session, bot: new Bot(session.seed) } : { kind: "run", session };
+  aimCount = 0;
+  hitLog.length = 0;
   ui.title.hidden = true;
   ui.end.hidden = true;
   ui.demoTag.hidden = true;
@@ -189,6 +198,7 @@ function fire(session: Session, x: number, y: number, now: number, quiet: boolea
   if (!quiet) sfx.shot();
   world.hitFlash();
   if (res.hit && res.peek) {
+    if (mode.kind === "run") hitLog.push({ peek: res.peek, at: now, zone: res.zone ?? "body", preAimed: !!res.preAimed, reactionMs: res.reactionMs ?? 0 });
     if (!quiet) sfx.hit(res.zone === "head", res.streak);
     const tags = [res.zone === "head" ? "Head" : "Body"];
     if (res.preAimed) tags.push("Pre-aimed");
@@ -303,7 +313,9 @@ function finishRun(session: Session, now: number) {
     preAimRate: summary.preAimRate,
     accuracy: summary.accuracy,
   };
-  mode = { kind: "end", summary, entry, since: now, saved: false, savedAt: 0 };
+  const best = pickBest(hitLog);
+  const clip = best ? makeClip(best, aimBuf, aimCount, view, "FAN") : null;
+  mode = { kind: "end", summary, entry, since: now, saved: false, savedAt: 0, clip };
   ui.hud.hidden = true;
   ui.banner.hidden = true;
   document.body.classList.remove("playing");
@@ -374,6 +386,16 @@ async function save(name: string) {
   m.savedAt = clock();
   m.entry.name = cleanName(name || "FAN");
   await saveEntry(m.entry);
+  if (m.clip) {
+    // The big screen replays this player's best moment until the next one saves.
+    m.clip.name = m.entry.name;
+    try {
+      localStorage.setItem(HIGHLIGHT_KEY, JSON.stringify(m.clip));
+    } catch {
+      /* storage full or blocked: the live message below still reaches an open board */
+    }
+    announce({ type: "highlight", clip: m.clip });
+  }
   const list = await allEntries();
   const rank = rankOf(list, m.entry);
   ui.initialsWrap.hidden = true;
@@ -546,6 +568,12 @@ function frame() {
   }
 
   const aim = mode.kind === "attract" || (mode.kind === "run" && mode.bot) ? mode.bot!.pos : cursor;
+  if (mode.kind === "run" && aimCount < AIM_MAX) {
+    aimBuf[aimCount * 3] = now;
+    aimBuf[aimCount * 3 + 1] = aim.x;
+    aimBuf[aimCount * 3 + 2] = aim.y;
+    aimCount++;
+  }
   ui.cross.style.transform = `translate(${aim.x}px, ${aim.y}px)`;
   if (ui.cross.classList.contains("hot") && Math.random() < 0.08) ui.cross.classList.remove("hot");
   world.update(now, dt, guides);

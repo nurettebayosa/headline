@@ -49,6 +49,13 @@ export class World {
   private readonly baseLook = new THREE.Vector3(0, 1.35, -8);
   private readonly tmp = new THREE.Vector3();
   private readonly ndc = new THREE.Vector2();
+  /** Replay camera: 0 = the player's own view, 1 = pushed in on the angle being replayed. */
+  private zoom = 0;
+  private zoomAnchor = -1;
+  private baseFov = 46;
+  /** The player's view, kept apart from the camera so replay paths map through the original projection. */
+  private readonly gameCam = new THREE.PerspectiveCamera(46, 16 / 9, 0.1, 80);
+  private readonly look = new THREE.Vector3();
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
@@ -203,8 +210,37 @@ export class World {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     // Keep the whole site in view on narrow screens by widening the vertical field of view.
-    this.camera.fov = w / h < 1.5 ? 56 : 46;
+    this.baseFov = w / h < 1.5 ? 56 : 46;
+    this.camera.fov = this.baseFov;
     this.camera.updateProjectionMatrix();
+    this.gameCam.aspect = w / h;
+    this.gameCam.fov = this.baseFov;
+    this.gameCam.position.copy(EYE);
+    this.gameCam.lookAt(this.baseLook);
+    this.gameCam.updateProjectionMatrix();
+    this.gameCam.updateMatrixWorld();
+  }
+
+  /** Replays only: push the camera in on an angle, `amount` 0..1. The player's game never calls this. */
+  setZoom(anchor: number, amount: number) {
+    this.zoomAnchor = anchor;
+    this.zoom = THREE.MathUtils.clamp(amount, 0, 1);
+  }
+
+  /**
+   * Where a crosshair at (nx, ny) on the player's screen lands on the replay screen, both 0..1.
+   * The aim ray from the player's view is cut at the depth of the replayed angle, then drawn with
+   * the replay camera, so a zoomed replay still shows the crosshair exactly where it was.
+   */
+  mapAim(nx: number, ny: number, anchor: number): { x: number; y: number } {
+    if (this.zoom === 0) return { x: nx, y: ny };
+    this.ndc.set(nx * 2 - 1, -(ny * 2 - 1));
+    this.raycaster.setFromCamera(this.ndc, this.gameCam);
+    const r = this.raycaster.ray;
+    const z = ANCHORS[anchor].z;
+    const k = Math.abs(r.direction.z) < 1e-6 ? 0 : (z - r.origin.z) / r.direction.z;
+    this.tmp.copy(r.direction).multiplyScalar(Math.max(0, k)).add(r.origin).project(this.camera);
+    return { x: this.tmp.x * 0.5 + 0.5, y: -this.tmp.y * 0.5 + 0.5 };
   }
 
   setPeek(p: Peek | null) {
@@ -309,7 +345,17 @@ export class World {
     this.kick = Math.max(0, this.kick - dt * 9);
     this.muzzle.intensity = Math.max(0, this.muzzle.intensity - dt * 160);
     this.camera.position.set(EYE.x, EYE.y + this.kick * 0.015, EYE.z + this.kick * 0.03);
-    this.camera.lookAt(this.baseLook.x, this.baseLook.y + this.kick * 0.04, this.baseLook.z);
+    this.look.copy(this.baseLook);
+    if (this.zoom > 0 && this.zoomAnchor >= 0) {
+      const e = this.zoom * this.zoom * (3 - 2 * this.zoom);
+      this.look.lerp(this.headSpot(ANCHORS[this.zoomAnchor]), e * 0.9);
+      const fov = this.baseFov + (19 - this.baseFov) * e;
+      if (Math.abs(this.camera.fov - fov) > 0.01) {
+        this.camera.fov = fov;
+        this.camera.updateProjectionMatrix();
+      }
+    }
+    this.camera.lookAt(this.look.x, this.look.y + this.kick * 0.04, this.look.z);
 
     this.renderer.render(this.scene, this.camera);
   }

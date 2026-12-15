@@ -86,6 +86,15 @@ with sync_playwright() as p:
     check("QAE" in board.locator("#board-list").inner_text(), "the board lists the saved score")
     board.wait_for_timeout(2500)
     check(board.locator("#live").evaluate("e => e.classList.contains('idle')"), "the live panel went back to idle")
+    check(board.locator("#replay").is_visible() and board.locator("#replay-name").inner_text() == "QAE",
+          "the board replays QAE's best moment")
+    cap = board.locator("#replay-cap").inner_text()
+    check(" ms" in cap and "headshot" in cap, f"the replay says what made it ({cap!r})")
+    slow = False
+    for _ in range(40):
+        slow = slow or board.locator("#replay-view").evaluate("e => e.classList.contains('slow')")
+        board.wait_for_timeout(100)
+    check(slow, "the replay goes to slow motion around the shot")
 
     check(not errors, "no page errors" + (": " + "; ".join(errors) if errors else ""))
     b.close()

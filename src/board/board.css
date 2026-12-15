@@ -33,3 +33,21 @@ dialog#staff h2 { margin: 0 0 6px; font: 800 28px var(--display); text-transform
 #staff-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; overflow: auto; max-height: 55vh; }
 #staff-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; font: 500 18px var(--mono); }
 #staff-list .btn { min-height: 36px; font-size: 15px; }
+
+/* Best moment: the latest player's best shot, replayed in the 3D site. Replaces the plain "Latest" card. */
+.board-side:has(#replay:not([hidden])) .latest { display: none; }
+.replay-view { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; background: #0b1524; }
+.replay-view canvas { display: block; width: 100%; height: 100%; }
+.replay-cross { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; will-change: transform; }
+.replay-cross i { position: absolute; background: #f6fbff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55); }
+.replay-cross i:nth-child(1) { width: 2px; height: 8px; left: -1px; top: -13px; }
+.replay-cross i:nth-child(2) { width: 2px; height: 8px; left: -1px; top: 5px; }
+.replay-cross i:nth-child(3) { width: 8px; height: 2px; left: -13px; top: -1px; }
+.replay-cross i:nth-child(4) { width: 8px; height: 2px; left: 5px; top: -1px; }
+.replay-cross b { position: absolute; width: 2px; height: 2px; left: -1px; top: -1px; background: var(--sky); }
+.replay-cross.hot i { background: var(--gold); }
+.replay-slow { position: absolute; left: 10px; top: 8px; margin: 0; padding: 2px 8px; font: 600 14px var(--display); text-transform: uppercase; letter-spacing: 0.14em; background: var(--gold); color: #0b1524; opacity: 0; transition: opacity 0.15s; }
+.replay-view.slow .replay-slow { opacity: 1; }
+.replay-cap { margin: 1vh 0 0; font: 500 clamp(15px, 1.15vw, 22px) var(--mono); color: var(--gold); }
+#replay-name { color: var(--ink); letter-spacing: 0.12em; }
+@media (prefers-reduced-motion: reduce) { .replay-slow { transition: none; } }

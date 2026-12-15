@@ -24,6 +24,15 @@
           <p id="live-score">Waiting for the next player</p>
           <p id="live-meta"></p>
         </section>
+        <section class="card replay" id="replay" hidden aria-labelledby="replay-h">
+          <h2 id="replay-h">Best moment · <span id="replay-name"></span></h2>
+          <div class="replay-view" id="replay-view">
+            <canvas id="replay-canvas" aria-label="Replay of the latest player's best shot"></canvas>
+            <div class="replay-cross" id="replay-cross" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+            <p class="replay-slow" aria-hidden="true">Slow motion</p>
+          </div>
+          <p class="replay-cap" id="replay-cap"></p>
+        </section>
         <section class="card latest">
           <h2>Latest</h2>
           <p id="latest">–</p>

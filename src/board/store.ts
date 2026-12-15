@@ -4,6 +4,7 @@
  * No server and no Wi-Fi: unplug the network and the booth keeps its scores.
  */
 import type { Entry } from "../core/board";
+import type { Clip } from "../core/highlight";
 
 const DB = "hold-the-angle";
 const STORE = "entries";
@@ -14,7 +15,9 @@ export type BoardMessage =
   | { type: "changed" }
   /** The run in progress, a few times a second, so the big screen shows it live. */
   | { type: "live"; score: number; stage: number; streak: number }
-  | { type: "idle" };
+  | { type: "idle" }
+  /** The best moment of the run just saved, for the big screen to replay. */
+  | { type: "highlight"; clip: Clip };
 
 let dbp: Promise<IDBDatabase> | null = null;
 

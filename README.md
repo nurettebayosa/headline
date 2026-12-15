@@ -22,6 +22,18 @@ already on the angle at the reveal (**pre-aimed**), a bonus for a trade, speed i
 and a streak multiplier up to x4. The score screen turns that into a skill card: median reaction,
 pre-aim rate, headshot rate, trades won, accuracy, best streak.
 
+## The big-screen moment
+
+When a player saves, the second screen replays **their best shot of the run** in the same 3D site:
+the footsteps, the camera pushing in on the angle like a kill-cam, slow motion from the reveal to
+the shot, and their own crosshair path on top, captioned with what made it ("212 ms · pre-aimed ·
+headshot · trade"). It loops until the next player saves, so the queue has something to watch.
+The game records only the crosshair path and the peek timings (about 3 KB), and the board
+re-simulates the moment. That means no video and no network.
+
+The score card ends with one line of coaching from the player's own numbers, the habit that would
+add the most points next time ("Park your crosshair where the head will be before they peek").
+
 ## Built for a booth, not a browser tab
 
 - **Two screens, no network.** The game and the leaderboard (`/board`) run in the same browser
@@ -44,14 +56,16 @@ pre-aim rate, headshot rate, trades won, accuracy, best streak.
 
 ## Proof it holds up
 
-`npm test` runs four suites; the browser checks run against a real GPU through ANGLE.
+`npm test` runs six suites; the browser checks run against a real GPU through ANGLE.
 
 | Check | What it proves |
 |---|---|
 | `tests/session.test.ts` | Timing of the run, determinism per seed, scoring, streaks, a frozen tab. |
 | `tests/site.test.ts` | Every angle is fair: the head is in plain view when out, hidden behind cover when in, and the opponent stands on something and inside nothing. |
 | `tests/soak.test.ts` | 500 runs back to back by five kinds of player, from idle to perfect: every run ends on time, every number on the score card is real, better play always scores higher. |
-| `e2e/play_e2e.py` | The real pages: every angle can be hit, a full run, initials, save, title, and the board updating live. |
+| `tests/highlight.test.ts` | The best moment is picked in the right order, cut and timed correctly, and junk from storage is rejected. |
+| `tests/coach.test.ts` | The coaching line picks the habit a coach would fix first and is never empty. |
+| `e2e/play_e2e.py` | The real pages: every angle can be hit, a full run, initials, save, title, the board updating live, and the replay of the player's best moment. |
 | `e2e/soak.py` | The booth day: a bot plays 500 full runs in one page through the real score screen, idle save and title, logging memory, frame times and GPU objects after every reset. |
 
 ### Soak result
@@ -98,7 +112,9 @@ src/core/board.ts     ranking, days, name filter, CSV (pure, tested)
 src/game/site.ts      the site as data: cover boxes, the six angles, peek motion
 src/game/world.ts     Three.js scene built from site.ts, picking, figures, lights
 src/game/audio.ts     synthesised sound, footsteps panned to the angle
-src/board/            the second screen and its IndexedDB + BroadcastChannel store
+src/core/highlight.ts the best moment: pick, cut, slow motion, crosshair path (pure, tested)
+src/core/coach.ts     one line of coaching from the score card (pure, tested)
+src/board/            the second screen, its store, and the best-moment replay
 src/main.ts           one frame loop: title, attract, run, score screen
 ```
 
