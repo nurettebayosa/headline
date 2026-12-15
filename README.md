@@ -80,6 +80,7 @@ becomes an "Open your skill card" button.
 | `tests/highlight.test.ts` | The best moment is picked in the right order, cut and timed correctly, and junk from storage is rejected. |
 | `tests/coach.test.ts` | The coaching line picks the habit a coach would fix first and is never empty. |
 | `e2e/play_e2e.py` | The real pages: every angle can be hit, a full run, initials, save, the QR read back with OpenCV and the card it opens, title, the board updating live, the replay of the player's best moment, and a phone run by tapping. |
+| `e2e/offline_e2e.py` | On a production build: one visit caches every page and asset; the game and board start with the network off; after a deploy a cached page never points at missing files; a browser still on the first cache recovers by itself. |
 | `e2e/soak.py` | The booth day: a bot plays 500 full runs in one page through the real score screen, idle save and title, logging memory, frame times and GPU objects after every reset. |
 
 ### Soak result
@@ -123,7 +124,8 @@ npm install
 npm run dev            # game on http://localhost:5173, board on /board
 npm test               # unit, site and soak suites
 npm run build && npx vite preview --port 5181
-python e2e/play_e2e.py # needs: pip install playwright && playwright install chromium
+python e2e/play_e2e.py [URL]      # needs: pip install playwright && playwright install chromium
+python e2e/offline_e2e.py [URL]   # production build only: the offline cache and deploy upgrades
 python e2e/soak.py 500 20
 ```
 
