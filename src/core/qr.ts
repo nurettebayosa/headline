@@ -1,13 +1,15 @@
 /**
- * A small QR Code encoder (ISO/IEC 18004): byte mode, error correction level M, versions 1 to 6
- * (up to 106 bytes), enough for a link with the skill card in it. No dependency and no network:
+ * A small QR Code encoder (ISO/IEC 18004): byte mode, error correction level M, versions 1 to 10
+ * (up to 213 bytes), enough for a link with the skill card in it. No dependency and no network:
  * the booth runs offline, and the code is drawn as SVG on the score screen.
  */
 
-const ECC_PER_BLOCK = [0, 10, 16, 26, 18, 24, 16]; // level M, by version
-const BLOCKS = [0, 1, 1, 1, 2, 2, 4];
-const ALIGN = [[], [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34]];
-const MAX_VERSION = 6;
+const ECC_PER_BLOCK = [0, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26]; // level M, by version
+const BLOCKS = [0, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5];
+const ALIGN = [[], [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50]];
+const MAX_VERSION = 10;
+/** Bits of the byte count: 8 up to version 9, 16 from 10. */
+const countBits = (v: number) => (v < 10 ? 8 : 16);
 
 /** GF(256) with the QR polynomial x^8 + x^4 + x^3 + x^2 + 1. */
 function mul(x: number, y: number): number {
@@ -49,6 +51,7 @@ function rawCodewords(v: number): number {
   if (v >= 2) {
     const n = Math.floor(v / 7) + 2;
     bits -= (25 * n - 10) * n - 55;
+    if (v >= 7) bits -= 36; // the two version blocks
   }
   return Math.floor(bits / 8);
 }
@@ -66,8 +69,8 @@ export interface QrCode {
 export function encodeQr(text: string, forceMask = -1): QrCode {
   const bytes = [...new TextEncoder().encode(text)];
   let v = 1;
-  // 4 mode bits and an 8-bit length, then the bytes.
-  while (v <= MAX_VERSION && 12 + bytes.length * 8 > dataCapacity(v) * 8) v++;
+  // 4 mode bits and the length, then the bytes.
+  while (v <= MAX_VERSION && 4 + countBits(v) + bytes.length * 8 > dataCapacity(v) * 8) v++;
   if (v > MAX_VERSION) throw new Error(`too long for a QR code here: ${bytes.length} bytes`);
 
   // ---- data bits ----
@@ -76,7 +79,7 @@ export function encodeQr(text: string, forceMask = -1): QrCode {
     for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1);
   };
   put(0b0100, 4);
-  put(bytes.length, 8);
+  put(bytes.length, countBits(v));
   for (const b of bytes) put(b, 8);
   const capBits = dataCapacity(v) * 8;
   put(0, Math.min(4, capBits - bits.length));
@@ -151,6 +154,19 @@ export function encodeQr(text: string, forceMask = -1): QrCode {
     set(8, size - 8, true);
   };
   drawFormat(0);
+  // Versions 7 and up carry their number twice, in 18 bits with a BCH code, by two finders.
+  if (v >= 7) {
+    let rem = v;
+    for (let i = 0; i < 12; i++) rem = (rem << 1) ^ ((rem >>> 11) * 0x1f25);
+    const bits = (v << 12) | rem;
+    for (let i = 0; i < 18; i++) {
+      const dark = ((bits >>> i) & 1) === 1;
+      const a = size - 11 + (i % 3);
+      const b = Math.floor(i / 3);
+      set(a, b, dark);
+      set(b, a, dark);
+    }
+  }
 
   // ---- data, zigzag from the bottom right ----
   let i = 0;

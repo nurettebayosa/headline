@@ -58,7 +58,8 @@ becomes an "Open your skill card" button.
 - **Clean reset.** One page, one frame loop. Every wait is a deadline checked in the loop, never
   a `setTimeout`, so nothing from one player leaks into the next. The 3D site is built once and
   reused; a run allocates no GPU objects.
-- **Staff panel.** `Ctrl + Shift + S` on the board: remove a name, export the day as CSV, clear
+- **Staff panel.** `Ctrl + Shift + S` on the board: name the event (text only, no logos; it shows on
+  the board, over the title and on the take-home card), remove a name, export the day as CSV, clear
   the day. Changes show on every screen at once.
 - **No assets to license.** Every sound is synthesised with WebAudio. The site, the figures and
   the type are original or open source (Barlow Condensed and JetBrains Mono, both OFL).
@@ -140,7 +141,7 @@ src/game/audio.ts     synthesised sound, footsteps panned to the angle
 src/core/highlight.ts the best moment: pick, cut, slow motion, crosshair path (pure, tested)
 src/core/coach.ts     one line of coaching from the score card (pure, tested)
 src/core/card.ts      the take-home card packed into a link (pure, tested)
-src/core/qr.ts        QR encoder, byte mode, level M, versions 1–6 (tested)
+src/core/qr.ts        QR encoder, byte mode, level M, versions 1–10 (tested)
 src/card/             the phone page that unpacks the card
 src/board/            the second screen, its store, and the best-moment replay
 src/main.ts           one frame loop: title, attract, run, score screen

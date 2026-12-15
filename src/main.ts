@@ -7,7 +7,7 @@ import { World, ANCHORS } from "./game/world";
 import { Sfx } from "./game/audio";
 import { Session, summarize, type Peek, type Summary } from "./core/session";
 import { ALPHABET, NAME_LEN, cleanName, dayKey, rankOf, top, type Entry } from "./core/board";
-import { allEntries, announce, listen, saveEntry } from "./board/store";
+import { allEntries, announce, eventName, listen, saveEntry } from "./board/store";
 import { mulberry32 } from "./core/rng";
 import { coachTip } from "./core/coach";
 import { cardLink, cardOf } from "./core/card";
@@ -52,6 +52,7 @@ const ui = {
   mute: $<HTMLButtonElement>("mute"),
   play: $<HTMLButtonElement>("play"),
   feed: $("feed"),
+  eventTag: $("event-tag"),
   take: $("take"),
   qr: $("qr"),
   next: $<HTMLButtonElement>("next"),
@@ -495,7 +496,7 @@ async function save(name: string) {
   ui.initialsWrap.hidden = true;
   ui.after.textContent = `${m.entry.name} is #${rank} today.`;
   // The skill card rides in the link itself, so the phone needs no account and the booth no server.
-  const link = cardLink(cardOf(m.summary, m.entry.name, rank, Math.max(rank, players), m.entry.day));
+  const link = cardLink(cardOf(m.summary, m.entry.name, rank, Math.max(rank, players), m.entry.day, eventName()));
   ui.qr.innerHTML = qrSvg(link);
   ui.qr.dataset.link = link;
   $<HTMLAnchorElement>("card-link").href = link;
@@ -509,9 +510,18 @@ async function renderToday() {
     ? best.map((e, i) => `<li><span class="r">${i + 1}</span><span class="n">${e.name}</span><span class="s">${e.score.toLocaleString("en-US")}</span></li>`).join("")
     : `<li class="empty">Be the first on the board.</li>`;
 }
-listen(() => {
-  if (mode.kind === "title") void renderToday();
+listen((m) => {
+  if (m.type === "event") showEvent();
+  else if (mode.kind === "title") void renderToday();
 });
+
+/** The event's name over the title, set from the board's staff panel. */
+function showEvent() {
+  const name = eventName();
+  ui.eventTag.textContent = name;
+  ui.eventTag.hidden = !name;
+}
+showEvent();
 
 // ---------- attract-mode bot ----------
 /** Plays like a decent human: reacts after a delay, flicks with an ease, sometimes misses. */

@@ -5,7 +5,8 @@ import "@fontsource/jetbrains-mono/500.css";
 import "../style.css";
 import "./board.css";
 import { dayKey, top, toCsv, type Entry } from "../core/board";
-import { allEntries, clearDay, listen, removeEntry } from "./store";
+import { allEntries, clearDay, eventName, listen, removeEntry, setEventName } from "./store";
+import { cleanEvent } from "../core/event";
 import { registerOffline } from "../sw-register";
 import { isClip, type Clip } from "../core/highlight";
 import { Replay } from "./replay";
@@ -28,7 +29,9 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 async function refresh() {
   entries = await allEntries();
   const day = dayKey(Date.now());
-  $("board-day").textContent = new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+  const date = new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+  const ev = eventName();
+  $("board-day").textContent = ev ? `${ev} · ${date}` : date;
   const best = top(entries, 10, day);
   list.innerHTML = best.length
     ? best
@@ -84,6 +87,8 @@ listen((m) => {
     $("live").classList.remove("idle");
     $("live-score").innerHTML = `<b>${fmt(m.score)}</b>`;
     $("live-meta").textContent = m.stage ? `Stage ${m.stage} of 3 · streak ${m.streak}` : "Get ready";
+  } else if (m.type === "event") {
+    void refresh();
   } else if (m.type === "highlight") {
     if (isClip(m.clip)) showClip(m.clip);
   } else if (m.type === "saved") {
@@ -113,6 +118,17 @@ window.addEventListener("keydown", (ev) => {
   }
 });
 $("close-staff").addEventListener("click", () => staff.close());
+const eventInput = $("event-input") as HTMLInputElement;
+staff.addEventListener("toggle", () => {
+  if (staff.open) eventInput.value = eventName();
+});
+$("event-form").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const name = cleanEvent(eventInput.value);
+  eventInput.value = name;
+  setEventName(name);
+  void refresh();
+});
 $("staff-list").addEventListener("click", (ev) => {
   const id = (ev.target as HTMLElement).closest("button")?.dataset.id;
   if (id) void removeEntry(id).then(refresh);

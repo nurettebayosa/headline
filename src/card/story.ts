@@ -79,7 +79,8 @@ export async function storyImage(c: Card, rank: string, tip: string): Promise<Bl
   g.font = `600 40px ${DISPLAY}`;
   g.fillStyle = MUTED;
   const day = new Date(`${c.day}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
-  g.fillText(`SKILL CARD  ·  ${day.toUpperCase()}`, cx, py + 235);
+  const kicker = c.event ? `${c.event}  ·  ${day}` : `SKILL CARD  ·  ${day}`;
+  g.fillText(kicker.toUpperCase(), cx, py + 235, pw - 80);
 
   g.font = `500 230px ${MONO}`;
   g.fillStyle = INK;

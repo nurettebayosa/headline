@@ -17,7 +17,9 @@ export type BoardMessage =
   | { type: "live"; score: number; stage: number; streak: number }
   | { type: "idle" }
   /** The best moment of the run just saved, for the big screen to replay. */
-  | { type: "highlight"; clip: Clip };
+  | { type: "highlight"; clip: Clip }
+  /** Staff renamed the event: every screen shows the new name at once. */
+  | { type: "event"; name: string };
 
 let dbp: Promise<IDBDatabase> | null = null;
 
@@ -75,4 +77,25 @@ export function announce(msg: BoardMessage) {
 
 export function listen(fn: (m: BoardMessage) => void) {
   channel?.addEventListener("message", (ev) => fn(ev.data as BoardMessage));
+}
+
+const EVENT_KEY = "headline-event";
+
+/** The event name set on the staff panel, or "" when none is set. */
+export function eventName(): string {
+  try {
+    return localStorage.getItem(EVENT_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function setEventName(name: string) {
+  try {
+    if (name) localStorage.setItem(EVENT_KEY, name);
+    else localStorage.removeItem(EVENT_KEY);
+  } catch {
+    /* storage blocked: the name still goes out live below */
+  }
+  channel?.postMessage({ type: "event", name } satisfies BoardMessage);
 }

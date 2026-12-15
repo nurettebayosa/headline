@@ -18,7 +18,8 @@ if (!card) {
   $("sheet").hidden = false;
   const fmt = (n: number) => n.toLocaleString("en-US");
   const day = new Date(`${card.day}T12:00:00`);
-  $("c-day").textContent = day.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+  const dayText = day.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+  $("c-day").textContent = card.event ? `${card.event} · ${dayText}` : dayText;
   $("c-day").setAttribute("datetime", card.day);
   $("c-name").textContent = card.name;
   $("c-score").textContent = fmt(card.score);

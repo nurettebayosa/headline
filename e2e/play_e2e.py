@@ -31,10 +31,16 @@ with sync_playwright() as p:
     board.wait_for_timeout(800)
     check(board.locator("#replay").is_visible() and "demo" in board.locator("#replay-h").inner_text().lower(),
           "before anyone saves, the board plays a demo moment")
+    # Staff name the event on the board's panel; it reaches the title and the take-home card.
+    board.keyboard.press("Control+Shift+S")
+    board.fill("#event-input", "Fan Fest · Day <2>")
+    board.click("#event-form button"); board.wait_for_timeout(500); board.keyboard.press("Escape")
+    check("fan fest · day 2" in board.locator("#board-day").inner_text().lower(), "the staff panel names the event on the board")
     game = ctx.new_page(); game.on("pageerror", lambda e: errors.append("game: " + str(e)))
     # ?nolock: the test aims with the cursor. The view still turns toward the aim, the crosshair still
     # sits in the centre, and a click still fires at the aim of the frame on screen.
     game.goto(URL + "/?nolock", wait_until="networkidle"); game.wait_for_timeout(1200)
+    check(game.locator("#event-tag").inner_text().strip().lower() == "fan fest · day 2", "the title shows the event's name")
 
     # 1. every angle, opponent fully out (needs the dev build, where the world is exposed)
     if game.evaluate("() => !!window.__world"):
@@ -105,6 +111,7 @@ with sync_playwright() as p:
     cardp.goto(URL + "/card#" + shown_link.split("#", 1)[1], wait_until="networkidle")
     check(cardp.locator("#c-name").inner_text() == "QAE" and cardp.locator("#c-score").inner_text().replace(",", "") == str(score),
           "the card page shows the player's name and score")
+    check("fan fest · day 2" in cardp.locator("#c-day").inner_text().lower(), "the card carries the event's name")
     with cardp.expect_download() as dl:
         cardp.click("#c-save")
     png = dl.value.path()

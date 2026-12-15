@@ -105,6 +105,7 @@ body.touch #crosshair { display: none; }
 .wordmark::after { content: ""; position: absolute; left: 50%; bottom: 0.02em; width: 100vw; height: max(3px, 0.02em); transform: translateX(-50%); background: var(--sun); box-shadow: 0 0 0 1px rgba(27, 36, 52, 0.55); z-index: -1; animation: line-in 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 @keyframes word-in { from { opacity: 0; transform: translateX(-6vw) skewX(-12deg); } to { opacity: 1; transform: none; } }
 @keyframes line-in { from { transform: translateX(-50%) scaleX(0); } to { transform: translateX(-50%) scaleX(1); } }
+.event-tag { margin: 0 0 calc(var(--gap) * -0.5); padding: 7px 18px 6px; background: var(--pill); border: 1px solid var(--pill-line); border-radius: 999px; font: 800 italic clamp(16px, 1.6vw, 22px)/1 var(--display); text-transform: uppercase; letter-spacing: 0.08em; color: var(--sun); }
 .lede { margin: 0; padding: 10px 18px; max-width: 46ch; background: var(--pill); border: 1px solid var(--pill-line); border-radius: 12px; font-size: clamp(17px, min(1.5vw, 2.4vh), 26px); line-height: 1.35; }
 .lede span { white-space: nowrap; }
 .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 28px; border: 0; background: var(--sky); color: var(--ink-dark); font: 800 italic 20px/1 var(--display); text-transform: uppercase; letter-spacing: 0.06em; clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); transition: background-color 0.15s, transform 0.15s; }

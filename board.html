@@ -44,6 +44,10 @@
     <dialog id="staff" aria-labelledby="staff-h">
       <h2 id="staff-h">Staff panel</h2>
       <p class="staff-note">Ctrl + Shift + S toggles this panel. Changes show on every screen at once.</p>
+      <form class="staff-event" id="event-form">
+        <label for="event-input">Event name, shown on the board, the title and the take-home card</label>
+        <div><input id="event-input" maxlength="28" autocomplete="off" placeholder="e.g. Fan Fest · Day 2" /><button class="btn" type="submit">Set</button></div>
+      </form>
       <div class="staff-actions">
         <button class="btn" id="csv">Export CSV</button>
         <button class="btn ghost" id="reset-day">Clear today</button>
