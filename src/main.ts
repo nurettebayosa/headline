@@ -52,6 +52,7 @@ const ui = {
   mute: $<HTMLButtonElement>("mute"),
   play: $<HTMLButtonElement>("play"),
   feed: $("feed"),
+  lock: $("lock"),
   eventTag: $("event-tag"),
   take: $("take"),
   qr: $("qr"),
@@ -216,6 +217,7 @@ function startRun(bot = false) {
 function resetRunUi() {
   preAimed = new Set();
   world.setPeek(null);
+  world.setZoom(-1, 0);
   ui.pops.replaceChildren();
   ui.feed.replaceChildren();
   ui.score.textContent = "0";
@@ -226,9 +228,22 @@ function resetRunUi() {
   ui.cross.classList.remove("hot");
 }
 
+/**
+ * The title's picture: an opponent peeking from the stack in the middle of the site, with a reticle
+ * locked on the head. The whole game in one frame: hold the angle, hit the head.
+ */
+const TITLE_ANCHOR = 4;
+function titlePeek() {
+  const now = clock();
+  world.setPeek({ id: -1, stage: 1, kind: "peek", anchor: TITLE_ANCHOR, cueAt: now - 3000, revealAt: now - 2500, hideAt: now + 1e12 });
+  // Push in on the angle, as the replay's kill-cam does, so the opponent is the picture.
+  world.setZoom(TITLE_ANCHOR, 0.72);
+}
+
 function toTitle() {
   const t = performance.now();
   resetRunUi();
+  titlePeek();
   mode = { kind: "title", since: clock() };
   ui.title.hidden = false;
   ui.end.hidden = true;
@@ -689,6 +704,12 @@ function frame() {
   // In play the view turns and the crosshair stays centred; on menus it is the pointer.
   if (playing && !(touch && !(mode.kind === "attract" || (mode.kind === "run" && mode.bot)))) world.setAim(aim.x, aim.y, view.w, view.h);
   else world.setAim(null);
+  ui.lock.hidden = mode.kind !== "title";
+  if (mode.kind === "title") {
+    const h = world.headInView(TITLE_ANCHOR, view.w, view.h);
+    // The brackets are drawn for a 16 px head; scale them to the head on this screen.
+    ui.lock.style.transform = `translate(${h.x}px, ${h.y}px) scale(${Math.min(3, Math.max(1, h.r / 16))})`;
+  }
   ui.cross.style.transform = playing ? `translate(${view.w / 2}px, ${view.h / 2}px)` : `translate(${cursor.x}px, ${cursor.y}px)`;
   if (ui.cross.classList.contains("hot") && Math.random() < 0.08) ui.cross.classList.remove("hot");
   world.update(now, dt, guides);
@@ -722,6 +743,7 @@ window.__hta = {
 if (import.meta.env.DEV) (window as unknown as { __world: World }).__world = world;
 
 void renderToday();
+titlePeek();
 world.renderer.setAnimationLoop(frame);
 registerOffline();
 

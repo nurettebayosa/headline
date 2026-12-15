@@ -11,6 +11,7 @@
   </head>
   <body class="game">
     <canvas id="view" aria-label="The site: hold the angles and click opponents as they peek"></canvas>
+    <div id="lock" aria-hidden="true" hidden><i></i><i></i><i></i><i></i><span>Head ×2</span></div>
     <div id="crosshair" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
 
     <header id="hud" hidden>
@@ -30,16 +31,20 @@
 
     <main id="title" class="screen">
       <div class="title-stack">
-        <p class="event-tag" id="event-tag" hidden></p>
-        <h1 class="wordmark">Headline</h1>
-        <p class="lede">Rest your crosshair where a head will appear. <span>Hit it before they hide.</span> <span>When a teammate goes down, trade.</span></p>
+        <div class="title-top">
+          <p class="event-tag" id="event-tag" hidden></p>
+          <h1 class="wordmark">Headline</h1>
+          <p class="lede">Park your crosshair where the head will be. <span>Hit it before they hide.</span></p>
+        </div>
+        <div class="title-cta">
         <button id="play" class="btn play"><span class="for-mouse">Click to play</span><span class="for-touch">Tap to play</span></button>
         <ul class="how">
           <li><b class="for-mouse">Mouse</b><b class="for-touch">Tap</b><span class="for-mouse">The view turns with your mouse. Click to shoot.</span><span class="for-touch">Tap a head to shoot it.</span></li>
           <li><b>Listen</b><span>Footsteps come from the side they will peek.</span></li>
-          <li><b>Pre-aim</b><span>Already on the angle when they show? Bonus.</span></li>
+          <li><b>Trade</b><span>Teammate down? Hit the shooter fast.</span></li>
         </ul>
         <p class="rotate for-touch">Turn your phone sideways for a bigger view.</p>
+        </div>
       </div>
       <aside class="today" aria-labelledby="today-h">
         <h2 id="today-h">Today's best</h2>

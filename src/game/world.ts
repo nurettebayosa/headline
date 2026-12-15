@@ -30,6 +30,22 @@ const PALETTE = {
 };
 
 const SPARKS = 24;
+
+/**
+ * Cel shading: three flat bands (shade, mid, lit) instead of a smooth falloff. Shade is never grey:
+ * the sky and bounce lights tint it cool mauve, so a crate in shadow is still a warm brown.
+ */
+const RAMP = (() => {
+  const t = new THREE.DataTexture(new Uint8Array([120, 120, 120, 255, 190, 190, 190, 255, 255, 255, 255, 255]), 3, 1);
+  t.minFilter = t.magFilter = THREE.NearestFilter;
+  t.generateMipmaps = false;
+  t.needsUpdate = true;
+  return t;
+})();
+type ToonOpts = THREE.MeshToonMaterialParameters & { roughness?: number; metalness?: number };
+function toon({ roughness: _r, metalness: _m, ...p }: ToonOpts): THREE.MeshToonMaterial {
+  return new THREE.MeshToonMaterial({ gradientMap: RAMP, ...p });
+}
 /** Degrees across the screen that always stay in view: the pillars' angles plus a margin. */
 const FIT_H = 64;
 
@@ -77,7 +93,8 @@ export class World {
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    // No filmic curve: flat toon colours should land on screen as picked.
+    this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
 
@@ -141,9 +158,9 @@ export class World {
   }
 
   private lights() {
-    this.scene.add(new THREE.HemisphereLight(0xcfe2ff, 0x6b5747, 1.7));
+    this.scene.add(new THREE.HemisphereLight(0xc9dcff, 0x8f6f9f, 1.25));
     // Low warm sun from the front left: lit faces toward the player, long shadows running back.
-    const key = new THREE.DirectionalLight(0xffd6a8, 4.2);
+    const key = new THREE.DirectionalLight(0xffe4c2, 2.3);
     key.position.set(-9, 9, 9);
     key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048);
@@ -158,7 +175,7 @@ export class World {
     key.shadow.normalBias = 0.02;
     this.scene.add(key);
     // Back light: a thin bright rim on heads and edges, so a figure reads against any cover.
-    const rim = new THREE.DirectionalLight(0xfff0dc, 1.6);
+    const rim = new THREE.DirectionalLight(0xfff0dc, 0.9);
     rim.position.set(4, 6, -18);
     this.scene.add(rim);
   }
@@ -200,7 +217,7 @@ export class World {
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     // Roof: poured slabs two metres square, seams and a little weathering.
     const roofTex = this.paint(256, 256, (g) => {
-      g.fillStyle = "#8c8279";
+      g.fillStyle = "#b39279";
       g.fillRect(0, 0, 256, 256);
       for (let i = 0; i < 900; i++) {
         g.fillStyle = `rgba(${rnd() < 0.5 ? "70,58,48" : "255,246,232"},${0.03 + rnd() * 0.05})`;
@@ -210,7 +227,7 @@ export class World {
       g.fillStyle = "rgba(60,50,44,0.42)";
       for (const [x, y, w, h] of [[0, 0, 256, 3], [0, 253, 256, 3], [0, 0, 3, 256], [253, 0, 3, 256]]) g.fillRect(x, y, w, h);
     }, [8.5, 12]);
-    const roof = new THREE.Mesh(new THREE.PlaneGeometry(17, 24), new THREE.MeshStandardMaterial({ map: roofTex, color: 0xffffff, roughness: 0.95 }));
+    const roof = new THREE.Mesh(new THREE.PlaneGeometry(17, 24), toon({ map: roofTex, color: 0xffffff, roughness: 0.95 }));
     roof.rotation.x = -Math.PI / 2;
     roof.position.set(0, 0, -5.3);
     roof.receiveShadow = true;
@@ -218,7 +235,7 @@ export class World {
     // The roof's edge: a slab you can see the thickness of, then nothing but cloud below.
     // The slab's top sits 10 cm under the roof plane: level with it, the two fight for the same depth
     // and the roof flickers between them whenever the view turns.
-    this.box(17.4, 0.9, 24.4, 0, -1.0, -5.3, new THREE.MeshStandardMaterial({ color: 0x8a7f78, roughness: 0.9 }), false);
+    this.box(17.4, 0.9, 24.4, 0, -1.0, -5.3, toon({ color: 0x8a7f78, roughness: 0.9 }), false);
 
     const crateTex = this.paint(128, 128, (g) => {
       g.fillStyle = "#a9835a";
@@ -239,7 +256,7 @@ export class World {
       g.stroke();
     });
     const concreteTex = this.paint(128, 128, (g) => {
-      g.fillStyle = "#c4bcb2";
+      g.fillStyle = "#e6d3b8";
       g.fillRect(0, 0, 128, 128);
       for (let i = 0; i < 400; i++) {
         g.fillStyle = `rgba(90,80,70,${0.04 + rnd() * 0.06})`;
@@ -249,7 +266,7 @@ export class World {
       for (let y = 30; y < 128; y += 32) g.fillRect(0, y, 128, 2);
     });
     const wallTex = this.paint(256, 64, (g) => {
-      g.fillStyle = "#8a99ad";
+      g.fillStyle = "#5b77a6";
       g.fillRect(0, 0, 256, 64);
       g.fillStyle = "#3fb8f0";
       g.fillRect(0, 40, 256, 7);
@@ -257,13 +274,13 @@ export class World {
       for (let x = 0; x < 256; x += 64) g.fillRect(x, 0, 2, 64);
     });
     const mats: Record<string, THREE.Material> = {
-      wall: new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.9 }),
-      parapet: new THREE.MeshStandardMaterial({ color: 0x8a99ad, roughness: 0.9 }),
-      crate: new THREE.MeshStandardMaterial({ map: crateTex, roughness: 0.85 }),
-      pillar: new THREE.MeshStandardMaterial({ map: concreteTex, roughness: 0.92 }),
-      stack: new THREE.MeshStandardMaterial({ color: PALETTE.stack, roughness: 0.7, metalness: 0.15 }),
-      stackTop: new THREE.MeshStandardMaterial({ color: PALETTE.stackTop, roughness: 0.7, metalness: 0.15 }),
-      clutter: new THREE.MeshStandardMaterial({ color: 0x6d8199, roughness: 0.8 }),
+      wall: toon({ map: wallTex, roughness: 0.9 }),
+      parapet: toon({ color: 0x5b77a6, roughness: 0.9 }),
+      crate: toon({ map: crateTex, roughness: 0.85 }),
+      pillar: toon({ map: concreteTex, roughness: 0.92 }),
+      stack: toon({ color: PALETTE.stack, roughness: 0.7, metalness: 0.15 }),
+      stackTop: toon({ color: PALETTE.stackTop, roughness: 0.7, metalness: 0.15 }),
+      clutter: toon({ color: 0x6d8199, roughness: 0.8 }),
     };
     wallTex.repeat.set(4, 1);
     const pick = (b: Block) =>
@@ -280,8 +297,8 @@ export class World {
 
   /** Rooftop furniture, mirrored like the site: none of it is cover, all of it says "a real roof". */
   private props(mats: Record<string, THREE.Material>) {
-    const metal = new THREE.MeshStandardMaterial({ color: 0xc9d2dc, roughness: 0.45, metalness: 0.6 });
-    const dark = new THREE.MeshStandardMaterial({ color: 0x2c3544, roughness: 0.6 });
+    const metal = toon({ color: 0xc9d2dc, roughness: 0.45, metalness: 0.6 });
+    const dark = toon({ color: 0x2c3544, roughness: 0.6 });
     const add = (m: THREE.Mesh) => {
       m.castShadow = true;
       m.receiveShadow = true;
@@ -302,7 +319,7 @@ export class World {
       vent.position.set(sx * 7.3, 0.55, -10.6);
       add(new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.22, 14), metal)).position.set(sx * 7.3, 1.2, -10.6);
       // Water tanks on stilts behind the back wall: the skyline's landmark.
-      const tank = add(new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.25, 2.1, 24), new THREE.MeshStandardMaterial({ color: 0x9c6b4a, roughness: 0.8 })));
+      const tank = add(new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.25, 2.1, 24), toon({ color: 0x9c6b4a, roughness: 0.8 })));
       tank.position.set(sx * 4.6, 4.6, -19.5);
       add(new THREE.Mesh(new THREE.ConeGeometry(1.35, 0.7, 24), dark)).position.set(sx * 4.6, 6.0, -19.5);
       for (const [lx, lz] of [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]]) {
@@ -315,7 +332,7 @@ export class World {
     const root = new THREE.Group();
     // A dark back-face shell around the figure: a cheap outline that keeps it readable on any cover.
     const shellMat = new THREE.MeshBasicMaterial({ color: 0x050a12, side: THREE.BackSide });
-    const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.4, emissive: color, emissiveIntensity: 0.55 });
+    const mat = toon({ color, roughness: 0.4, emissive: color, emissiveIntensity: 0.55 });
     // One turned profile from the feet to the neck: narrow at the hips, broad at the chest, rounded
     // shoulders. A silhouette that reads as a person at 20 m, and still one mesh to pick.
     const profile = [
@@ -357,7 +374,10 @@ export class World {
   /** Where that head is on the screen as the player sees it now, with the view turned toward the aim. */
   headInView(anchorIndex: number, w: number, h: number) {
     this.tmp.copy(this.headSpot(ANCHORS[anchorIndex])).project(this.camera);
-    return { x: (this.tmp.x * 0.5 + 0.5) * w, y: (-this.tmp.y * 0.5 + 0.5) * h };
+    const x = (this.tmp.x * 0.5 + 0.5) * w, y = (-this.tmp.y * 0.5 + 0.5) * h;
+    // The head's radius on screen, from a point one head-radius above it.
+    this.tmp.copy(this.headSpot(ANCHORS[anchorIndex])).setY(this.headSpot(ANCHORS[anchorIndex]).y + HEAD_R).project(this.camera);
+    return { x, y, r: Math.abs(y - (-this.tmp.y * 0.5 + 0.5) * h) };
   }
 
   resize(w: number, h: number) {
@@ -521,7 +541,7 @@ export class World {
     this.scene.add(sea);
 
     // Tower tops standing out of the cloud sea, cool blue in the haze. Mirrored, like the site.
-    const towerMat = new THREE.MeshStandardMaterial({ color: 0x6f86ad, roughness: 0.9 });
+    const towerMat = toon({ color: 0x6f86ad, roughness: 0.9 });
     const towers: [number, number, number, number][] = [
       // x, z, width, top height
       [14, -42, 5, 9],
@@ -675,6 +695,10 @@ export class World {
         this.camera.fov = fov;
         this.camera.updateProjectionMatrix();
       }
+    } else if (Math.abs(this.camera.fov - this.baseFov) > 0.01) {
+      // Zoom released (the title's push-in, a replay's kill-cam): back to the play view.
+      this.camera.fov = this.baseFov;
+      this.camera.updateProjectionMatrix();
     }
     this.camera.lookAt(this.look.x, this.look.y + this.kick * 0.04, this.look.z);
 
