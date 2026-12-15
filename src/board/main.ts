@@ -51,7 +51,7 @@ function renderStaff() {
     .join("");
 }
 
-const HIGHLIGHT_KEY = "hold-the-angle-highlight";
+const HIGHLIGHT_KEY = "headline-highlight";
 let replay: Replay | null = null;
 function showClip(c: Clip) {
   replay ??= new Replay($("replay-view"), $("replay-canvas") as HTMLCanvasElement, $("replay-cross"), $("replay-cap"));
@@ -112,7 +112,7 @@ $("csv").addEventListener("click", () => {
   const blob = new Blob([toCsv(entries)], { type: "text/csv" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `hold-the-angle-${dayKey(Date.now())}.csv`;
+  a.download = `headline-${dayKey(Date.now())}.csv`;
   a.click();
   URL.revokeObjectURL(a.href);
 });

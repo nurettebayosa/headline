@@ -6,9 +6,9 @@
 import type { Entry } from "../core/board";
 import type { Clip } from "../core/highlight";
 
-const DB = "hold-the-angle";
+const DB = "headline";
 const STORE = "entries";
-const CHANNEL = "hold-the-angle-board";
+const CHANNEL = "headline-board";
 
 export type BoardMessage =
   | { type: "saved"; entry: Entry }

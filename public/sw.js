@@ -1,6 +1,6 @@
 // Offline for the booth: after one online visit to / and /board, both keep working with the
 // network unplugged. Same-origin GETs are served from the cache first, then refreshed in the background.
-const CACHE = "hold-the-angle-v1";
+const CACHE = "headline-v1";
 const SHELL = ["/", "/board", "/icon.svg", "/manifest.webmanifest"];
 
 self.addEventListener("install", (ev) => {

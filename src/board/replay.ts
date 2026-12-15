@@ -73,6 +73,7 @@ export class Replay {
         this.flashed = true;
         this.peek.outcome = "hit";
         w.hitFlash();
+        w.burst();
         this.cross.classList.add("hot");
       } else if (this.t < c.hit) this.cross.classList.remove("hot");
       this.host.classList.toggle("slow", rate < 1);

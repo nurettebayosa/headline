@@ -34,7 +34,8 @@ export interface Block {
 export const EYE = { x: 0, y: 1.62, z: 7.5 } as const;
 export const HEAD_Y = 1.62;
 export const HEAD_R = 0.15;
-export const BODY_R = 0.26;
+/** Half the shoulder width: the widest part of the figure. */
+export const BODY_R = 0.31;
 /** How far past the edge the opponent stands when out, and how far behind it while hidden. */
 export const OUT = 0.42;
 export const IN = 0.55;

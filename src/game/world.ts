@@ -22,7 +22,10 @@ const PALETTE = {
   enemyVisor: 0xfff1d6,
   ally: 0x00aeef,
   allyVisor: 0xe8f7ff,
+  spark: 0xffd166,
 };
+
+const SPARKS = 24;
 
 const EYE = new THREE.Vector3(SITE_EYE.x, SITE_EYE.y, SITE_EYE.z);
 
@@ -56,6 +59,12 @@ export class World {
   /** The player's view, kept apart from the camera so replay paths map through the original projection. */
   private readonly gameCam = new THREE.PerspectiveCamera(46, 16 / 9, 0.1, 80);
   private readonly look = new THREE.Vector3();
+  /** The sky: a dusk dome and a low cloud deck drifting over the walls. Built once. */
+  private readonly clouds: THREE.Mesh[] = [];
+  /** Hit sparks: one preallocated burst, reused for every hit. */
+  private readonly sparks: THREE.Points;
+  private readonly sparkVel = new Float32Array(SPARKS * 3);
+  private sparkAge = 1;
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
@@ -72,6 +81,7 @@ export class World {
     this.camera.lookAt(this.baseLook);
 
     this.lights();
+    this.buildSky();
     this.buildSite();
     this.enemy = this.figure(PALETTE.enemy, PALETTE.enemyVisor);
     this.ally = this.figure(PALETTE.ally, PALETTE.allyVisor);
@@ -100,6 +110,26 @@ export class World {
     this.muzzle = new THREE.PointLight(0xffd59e, 0, 6, 2);
     this.muzzle.position.set(0.35, 1.3, 6.6);
     this.scene.add(this.muzzle);
+
+    // Round, glowing sparks: a soft disc painted once and blended additively.
+    const dot = document.createElement("canvas");
+    dot.width = dot.height = 32;
+    const dg = dot.getContext("2d")!;
+    const rg = dg.createRadialGradient(16, 16, 0, 16, 16, 16);
+    rg.addColorStop(0, "rgba(255,255,255,1)");
+    rg.addColorStop(0.35, "rgba(255,230,160,0.9)");
+    rg.addColorStop(1, "rgba(255,200,90,0)");
+    dg.fillStyle = rg;
+    dg.fillRect(0, 0, 32, 32);
+    const sg = new THREE.BufferGeometry();
+    sg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(SPARKS * 3), 3));
+    this.sparks = new THREE.Points(
+      sg,
+      new THREE.PointsMaterial({ map: new THREE.CanvasTexture(dot), color: PALETTE.spark, size: 0.22, transparent: true, opacity: 1, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }),
+    );
+    this.sparks.frustumCulled = false;
+    this.sparks.visible = false;
+    this.scene.add(this.sparks);
   }
 
   private lights() {
@@ -173,8 +203,13 @@ export class World {
     // A dark back-face shell around the figure: a cheap outline that keeps it readable on any cover.
     const shellMat = new THREE.MeshBasicMaterial({ color: 0x050a12, side: THREE.BackSide });
     const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.4, emissive: color, emissiveIntensity: 0.55 });
-    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 0.9, 6, 12), mat);
-    body.position.y = 0.9;
+    // One turned profile from the feet to the neck: narrow at the hips, broad at the chest, rounded
+    // shoulders. A silhouette that reads as a person at 20 m, and still one mesh to pick.
+    const profile = [
+      [0, 0.12], [0.15, 0.14], [0.19, 0.3], [0.18, 0.62], [0.2, 0.8], [0.27, 1.05], [0.31, 1.24], [0.29, 1.33], [0.2, 1.41], [0.08, 1.45], [0, 1.46],
+    ].map(([r, y]) => new THREE.Vector2(r, y));
+    const body = new THREE.Mesh(new THREE.LatheGeometry(profile, 20), mat);
+    body.position.y = 0;
     body.castShadow = true;
     const head = new THREE.Mesh(new THREE.SphereGeometry(HEAD_R, 20, 14), mat);
     head.position.y = HEAD_Y - 0.02;
@@ -186,7 +221,7 @@ export class World {
     band.position.set(0, HEAD_Y, 0.12);
     const bodyShell = new THREE.Mesh(body.geometry, shellMat);
     bodyShell.position.copy(body.position);
-    bodyShell.scale.setScalar(1.09);
+    bodyShell.scale.set(1.1, 1.02, 1.1);
     const headShell = new THREE.Mesh(head.geometry, shellMat);
     headShell.position.copy(head.position);
     headShell.scale.setScalar(1.14);
@@ -256,6 +291,94 @@ export class World {
   hitFlash() {
     this.kick = 1;
     this.muzzle.intensity = 18;
+  }
+
+  /** A short spark burst at the opponent's head: the hit reads even from the back of the queue. */
+  burst() {
+    const pos = this.sparks.geometry.getAttribute("position") as THREE.BufferAttribute;
+    this.enemy.head.getWorldPosition(this.tmp);
+    for (let i = 0; i < SPARKS; i++) {
+      pos.setXYZ(i, this.tmp.x, this.tmp.y, this.tmp.z);
+      const a = (i / SPARKS) * Math.PI * 2;
+      const up = 0.6 + ((i * 7) % 5) * 0.35;
+      const sp = 1.6 + ((i * 3) % 4) * 0.5;
+      this.sparkVel[i * 3] = Math.cos(a) * sp;
+      this.sparkVel[i * 3 + 1] = up * 1.6;
+      this.sparkVel[i * 3 + 2] = Math.sin(a) * sp * 0.6 + 1.2;
+    }
+    pos.needsUpdate = true;
+    this.sparkAge = 0;
+    this.sparks.visible = true;
+  }
+
+  private buildSky() {
+    // Dusk dome: deep navy overhead fading to the fog colour at the horizon, so far walls melt into it.
+    const dome = new THREE.Mesh(
+      new THREE.SphereGeometry(70, 32, 16),
+      new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        fog: false,
+        uniforms: { top: { value: new THREE.Color(0x1a3358) }, horizon: { value: new THREE.Color(0x5d7ea3) }, glow: { value: new THREE.Color(0xc98a6e) } },
+        vertexShader: "varying vec3 vP; void main() { vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+        fragmentShader:
+          "uniform vec3 top; uniform vec3 horizon; uniform vec3 glow; varying vec3 vP;" +
+          "void main() { float h = clamp(vP.y, 0.0, 1.0); vec3 c = mix(horizon, top, pow(h, 0.55));" +
+          "c += glow * smoothstep(0.3, 0.0, h) * smoothstep(-0.1, -1.0, vP.z) * 0.35; gl_FragColor = vec4(c, 1.0); }",
+      }),
+    );
+    dome.position.copy(EYE);
+    this.scene.add(dome);
+
+    // A low cloud deck, drawn like the rest of the site: flat-bottomed toon cumulus in two tones,
+    // painted once on a canvas and laid on a few wide planes that drift slowly.
+    const c = document.createElement("canvas");
+    c.width = 1024;
+    c.height = 256;
+    const g = c.getContext("2d")!;
+    let seed = 11;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const base = 200;
+    const puffs: [number, number, number][] = [];
+    for (let x = 60; x < 964; x += 46 + rnd() * 40) {
+      const r = 34 + rnd() * 52;
+      puffs.push([x, base - r * (0.35 + rnd() * 0.45), r]);
+    }
+    const shape = (dy: number) => {
+      g.beginPath();
+      for (const [x, y, r] of puffs) {
+        g.moveTo(x + r, y + dy);
+        g.arc(x, y + dy, r, 0, Math.PI * 2);
+      }
+      g.fill();
+    };
+    g.save();
+    g.beginPath();
+    g.rect(0, 0, c.width, base);
+    g.clip();
+    g.fillStyle = "#8fa6c2"; // shaded underside
+    shape(0);
+    g.fillStyle = "#e9f1fa"; // lit tops
+    shape(-14);
+    g.restore();
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const deck: [number, number, number, number, number][] = [
+      // x, y, z, width, opacity
+      [-16, 9.5, -46, 30, 0.9],
+      [18, 11, -54, 36, 0.8],
+      [-38, 12.5, -60, 40, 0.7],
+    ];
+    for (const [x, y, z, w, o] of deck) {
+      const m = new THREE.Mesh(
+        new THREE.PlaneGeometry(w, w * 0.25),
+        new THREE.MeshBasicMaterial({ map: tex, color: 0xb9cde4, transparent: true, opacity: o, depthWrite: false, fog: false }),
+      );
+      m.position.set(x, y, z);
+      m.renderOrder = -1;
+      this.scene.add(m);
+      this.clouds.push(m);
+    }
   }
 
   /** What a click at (x, y) on the canvas meets first: the opponent's head, its body, cover, or nothing. */
@@ -340,6 +463,23 @@ export class World {
       m.opacity += (target - m.opacity) * Math.min(1, dt * 4);
     }
     if (this.tagRing.material instanceof THREE.MeshBasicMaterial && (!p || p.kind !== "trade")) this.tagRing.material.opacity = 0;
+
+    // Sparks fly and fade; clouds drift and wrap.
+    if (this.sparks.visible) {
+      this.sparkAge += dt;
+      const pos = this.sparks.geometry.getAttribute("position") as THREE.BufferAttribute;
+      for (let i = 0; i < SPARKS; i++) {
+        this.sparkVel[i * 3 + 1] -= 9.8 * dt;
+        pos.setXYZ(i, pos.getX(i) + this.sparkVel[i * 3] * dt, pos.getY(i) + this.sparkVel[i * 3 + 1] * dt, pos.getZ(i) + this.sparkVel[i * 3 + 2] * dt);
+      }
+      pos.needsUpdate = true;
+      (this.sparks.material as THREE.PointsMaterial).opacity = Math.max(0, 1 - this.sparkAge / 0.4);
+      if (this.sparkAge > 0.4) this.sparks.visible = false;
+    }
+    for (const c of this.clouds) {
+      c.position.x += dt * 0.35;
+      if (c.position.x > 80) c.position.x = -80; // wraps well outside the view at that depth
+    }
 
     // Recoil kick and muzzle light decay.
     this.kick = Math.max(0, this.kick - dt * 9);

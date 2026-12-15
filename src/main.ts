@@ -87,7 +87,7 @@ const AIM_MAX = 8000;
 const aimBuf = new Float64Array(AIM_MAX * 3);
 let aimCount = 0;
 const hitLog: HitRecord[] = [];
-const HIGHLIGHT_KEY = "hold-the-angle-highlight";
+const HIGHLIGHT_KEY = "headline-highlight";
 type ShotLog = { sinceReveal: number | null; beforeHide: number | null; picked: string | null; hit: boolean; kind: string | null; stage: number };
 let lastShot: ShotLog | null = null;
 
@@ -198,6 +198,7 @@ function fire(session: Session, x: number, y: number, now: number, quiet: boolea
   if (!quiet) sfx.shot();
   world.hitFlash();
   if (res.hit && res.peek) {
+    world.burst();
     if (mode.kind === "run") hitLog.push({ peek: res.peek, at: now, zone: res.zone ?? "body", preAimed: !!res.preAimed, reactionMs: res.reactionMs ?? 0 });
     if (!quiet) sfx.hit(res.zone === "head", res.streak);
     const tags = [res.zone === "head" ? "Head" : "Body"];

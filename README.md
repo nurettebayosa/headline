@@ -1,4 +1,4 @@
-# Hold the Angle
+# Headline
 
 A 90-second booth game that trains the two habits that win rounds in a tactical shooter:
 **crosshair placement** (your aim is already where a head will appear) and **trading**
