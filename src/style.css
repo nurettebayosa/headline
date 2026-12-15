@@ -104,6 +104,8 @@ button { font: inherit; color: inherit; }
 .skills dd { margin: 2px 0 0; }
 .skills dd b { display: block; font: 500 26px/1.15 var(--mono); }
 .skills dd span { font-size: 14px; color: var(--muted); }
+.coach { margin: -8px 0 22px; padding: 10px 14px; background: rgba(0, 174, 239, 0.1); font-size: 18px; line-height: 1.35; }
+.coach::before { content: "Next run"; display: block; font-size: 13px; text-transform: uppercase; letter-spacing: 0.14em; color: var(--sky); }
 .initials .ask { margin: 0 0 8px; font-size: 18px; text-transform: uppercase; letter-spacing: 0.12em; }
 .slots { display: flex; gap: 10px; margin-bottom: 12px; }
 .slots span { width: 56px; height: 64px; display: grid; place-items: center; font: 500 40px var(--mono); border-bottom: 3px solid var(--line); }

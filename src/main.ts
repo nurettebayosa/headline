@@ -8,6 +8,7 @@ import { Session, summarize, type Peek, type Summary } from "./core/session";
 import { ALPHABET, NAME_LEN, cleanName, dayKey, rankOf, top, type Entry } from "./core/board";
 import { allEntries, announce, listen, saveEntry } from "./board/store";
 import { mulberry32 } from "./core/rng";
+import { coachTip } from "./core/coach";
 import { registerOffline } from "./sw-register";
 
 /*
@@ -37,6 +38,7 @@ const ui = {
   endScore: $("end-score"),
   endRank: $("end-rank"),
   skills: $("skills"),
+  coach: $("coach"),
   slots: $("slots"),
   keys: $("keys"),
   save: $<HTMLButtonElement>("save"),
@@ -329,6 +331,7 @@ function showEnd(s: Summary, entry: Entry) {
     ["Best streak", String(s.bestStreak), `of ${s.peeks} peeks`],
   ];
   ui.skills.innerHTML = rows.map(([k, v, d]) => `<div><dt>${k}</dt><dd><b>${v}</b><span>${d}</span></dd></div>`).join("");
+  ui.coach.textContent = coachTip(s);
   void allEntries().then((list) => {
     const rank = rankOf(list, entry);
     const today = list.filter((e) => e.day === entry.day).length + 1;
