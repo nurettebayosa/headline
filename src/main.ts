@@ -1,5 +1,6 @@
 import "@fontsource/barlow-condensed/600.css";
 import "@fontsource/barlow-condensed/800.css";
+import "@fontsource/barlow-condensed/800-italic.css";
 import "@fontsource/jetbrains-mono/500.css";
 import "./style.css";
 import { World, ANCHORS } from "./game/world";
@@ -48,7 +49,20 @@ const ui = {
   after: $("after"),
   mute: $<HTMLButtonElement>("mute"),
   play: $<HTMLButtonElement>("play"),
+  feed: $("feed"),
 };
+
+/**
+ * Touch screens tap the head directly (phones, tablets): the view stays still and a tap is the shot.
+ * A finger covers far more than a mouse pointer, so a tap also counts within TOUCH_SLOP pixels.
+ */
+let touch = matchMedia("(pointer: coarse)").matches;
+const TOUCH_SLOP = 22;
+function setTouch(on: boolean) {
+  touch = on;
+  document.body.classList.toggle("touch", on);
+}
+setTouch(touch);
 
 /*
  * Test switches, read once from the URL and harmless in a real booth (nobody types a query string
@@ -58,6 +72,8 @@ const ui = {
 const params = new URLSearchParams(location.search);
 const SPEED = Math.min(40, Math.max(1, Number(params.get("speed")) || 1));
 const SOAK = Math.max(0, Math.floor(Number(params.get("soak")) || 0));
+/** ?nolock: aim with the free cursor instead of pointer lock (automated tests, kiosks without lock). */
+const LOCK = !params.has("nolock") && "requestPointerLock" in HTMLElement.prototype;
 const T0 = performance.now();
 const clock = () => (SPEED === 1 ? performance.now() : T0 + (performance.now() - T0) * SPEED);
 
@@ -79,6 +95,24 @@ type Mode =
 let mode: Mode = { kind: "title", since: clock() };
 const view = { w: 1, h: 1 };
 const cursor = { x: -100, y: -100, seen: false };
+/**
+ * Where the player aims, in the pixels of the fixed reference view. The camera turns toward it and
+ * the crosshair stays in the centre of the screen. With pointer lock, mouse movement moves it; without,
+ * it follows the cursor. `shown` is the aim of the frame on screen now: a click hits what it shows.
+ */
+const look = { x: 0, y: 0 };
+const shown = { x: 0, y: 0 };
+const locked = () => document.pointerLockElement === canvas;
+function lockPointer() {
+  if (!LOCK || touch || locked()) return;
+  // Raw mouse input where the browser offers it; otherwise the plain lock.
+  const req = canvas.requestPointerLock({ unadjustedMovement: true }) as Promise<void> | undefined;
+  req?.catch(() => canvas.requestPointerLock()?.catch?.(() => {}));
+}
+function centreAim() {
+  look.x = shown.x = view.w / 2;
+  look.y = shown.y = view.h / 2;
+}
 let preAimed = new Set<number>();
 let lastLive = 0;
 let lastFrame = clock();
@@ -105,16 +139,30 @@ window.addEventListener("pointermove", (ev) => {
   cursor.x = ev.clientX;
   cursor.y = ev.clientY;
   cursor.seen = true;
+  if (locked()) {
+    look.x = Math.min(view.w, Math.max(0, look.x + ev.movementX));
+    look.y = Math.min(view.h, Math.max(0, look.y + ev.movementY));
+  } else {
+    look.x = ev.clientX;
+    look.y = ev.clientY;
+  }
   if (mode.kind === "title") mode.since = clock();
   if (mode.kind === "end") mode.since = clock();
 });
 
 canvas.addEventListener("pointerdown", (ev) => {
   if (ev.button !== 0) return;
+  ev.preventDefault();
   sfx.unlock();
+  if ((ev.pointerType === "touch" || ev.pointerType === "pen") !== touch) setTouch(ev.pointerType !== "mouse");
   cursor.x = ev.clientX;
   cursor.y = ev.clientY;
-  if (mode.kind === "run") fire(mode.session, cursor.x, cursor.y, clock(), false);
+  if (mode.kind === "run" && !mode.bot && touch) {
+    fire(mode.session, ev.clientX, ev.clientY, clock(), false, TOUCH_SLOP);
+  } else if (mode.kind === "run" && !mode.bot) {
+    lockPointer();
+    fire(mode.session, shown.x, shown.y, clock(), false);
+  }
   else if (mode.kind === "attract" || mode.kind === "title") startRun();
 });
 ui.play.addEventListener("click", () => {
@@ -144,6 +192,10 @@ function startRun(bot = false) {
   resetRunUi();
   const session = newSession(now);
   mode = bot ? { kind: "run", session, bot: new Bot(session.seed) } : { kind: "run", session };
+  if (!bot) {
+    lockPointer();
+    if (LOCK) centreAim();
+  }
   aimCount = 0;
   hitLog.length = 0;
   ui.title.hidden = true;
@@ -158,6 +210,7 @@ function resetRunUi() {
   preAimed = new Set();
   world.setPeek(null);
   ui.pops.replaceChildren();
+  ui.feed.replaceChildren();
   ui.score.textContent = "0";
   ui.mult.textContent = "x1";
   ui.streak.textContent = "streak 0";
@@ -190,9 +243,9 @@ function startAttract(now: number) {
 }
 
 /** A click at (x, y): the world picks, the session scores, the HUD reacts. */
-function fire(session: Session, x: number, y: number, now: number, quiet: boolean) {
+function fire(session: Session, x: number, y: number, now: number, quiet: boolean, slop = 0) {
   const peek = session.current;
-  const pick = world.pick(x, y, view.w, view.h, now);
+  const pick = slop > 0 ? pickNear(x, y, slop, now) : world.pick(x, y, view.w, view.h, now);
   const res = session.shoot(now, pick && peek ? { peekId: peek.id, zone: pick.zone } : null, !!peek && preAimed.has(peek.id));
   if (!quiet) lastShot = { sinceReveal: peek ? Math.round(now - peek.revealAt) : null, beforeHide: peek ? Math.round(peek.hideAt - now) : null, picked: pick?.zone ?? null, hit: res.hit, kind: peek?.kind ?? null, stage: session.phase.kind === "stage" ? session.phase.stage.n : 0 };
   if (!quiet) sfx.shot();
@@ -204,12 +257,38 @@ function fire(session: Session, x: number, y: number, now: number, quiet: boolea
     const tags = [res.zone === "head" ? "Head" : "Body"];
     if (res.preAimed) tags.push("Pre-aimed");
     if (res.peek.kind === "trade") tags.push("Traded");
-    pop(x, y, `+${res.points}`, `${tags.join(" · ")} · ${Math.round(res.reactionMs ?? 0)} ms`, res.zone === "head");
+    // Under the crosshair, which is always the centre of the screen.
+    if (!quiet) feed(`<b${res.zone === "head" ? ' class="head"' : ""}>${res.zone === "head" ? "Head" : "Body"}</b><span>${ANCHORS[res.peek.anchor].label}</span><em>${Math.round(res.reactionMs ?? 0)} ms</em>`);
+    pop(touch ? x : view.w / 2, touch ? y : view.h / 2, `+${res.points}`, `${tags.join(" · ")} · ${Math.round(res.reactionMs ?? 0)} ms`, res.zone === "head");
     ui.cross.classList.add("hot");
   } else if (!quiet) {
     sfx.miss();
   }
   hud(session);
+}
+
+/** A tap's pick: the exact point first, then a ring around it; a head anywhere in reach wins. */
+function pickNear(x: number, y: number, slop: number, now: number) {
+  let best = world.pick(x, y, view.w, view.h, now);
+  if (best?.zone === "head") return best;
+  for (const r of [slop * 0.5, slop]) {
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      const p = world.pick(x + Math.cos(a) * r, y + Math.sin(a) * r, view.w, view.h, now);
+      if (p?.zone === "head") return p;
+      best ??= p;
+    }
+  }
+  return best;
+}
+
+/** One line in the kill feed, newest on top, four at most. */
+function feed(html: string, miss = false) {
+  const li = document.createElement("li");
+  if (miss) li.className = "miss";
+  li.innerHTML = html;
+  ui.feed.prepend(li);
+  while (ui.feed.childElementCount > 4) ui.feed.lastElementChild?.remove();
 }
 
 function pop(x: number, y: number, big: string, small: string, head: boolean) {
@@ -270,7 +349,7 @@ function drive(session: Session, now: number, quiet: boolean, bot?: Bot) {
       bot?.cue(ev.peek, now);
     } else if (ev.type === "reveal") {
       const head = world.headOnScreen(ev.peek.anchor, view.w, view.h);
-      const aim = bot ? bot.pos : cursor;
+      const aim = bot ? bot.pos : shown;
       if (Math.hypot(aim.x - head.x, aim.y - head.y) <= PRE_AIM_PX()) preAimed.add(ev.peek.id);
       if (ev.peek.kind === "trade") {
         if (!quiet) sfx.tagged();
@@ -279,8 +358,9 @@ function drive(session: Session, now: number, quiet: boolean, bot?: Bot) {
       bot?.reveal(ev.peek, now, head);
     } else if (ev.type === "escaped") {
       if (!quiet) sfx.escaped(world.panFor(ev.peek.anchor));
-      const head = world.headOnScreen(ev.peek.anchor, view.w, view.h);
-      pop(head.x, head.y, "Missed", ev.peek.kind === "trade" ? "They got away" : "Too slow", false);
+      const seen = world.headInView(ev.peek.anchor, view.w, view.h);
+      if (!quiet) feed(`<b>Missed</b><span>${ANCHORS[ev.peek.anchor].label}</span>`, true);
+      pop(seen.x, seen.y, "Missed", ev.peek.kind === "trade" ? "They got away" : "Too slow", false);
       hud(session);
     }
   }
@@ -302,6 +382,7 @@ function drive(session: Session, now: number, quiet: boolean, bot?: Bot) {
 }
 
 function finishRun(session: Session, now: number) {
+  if (locked()) document.exitPointerLock();
   const summary = summarize(session.stats);
   const t = Date.now();
   const entry: Entry = {
@@ -329,6 +410,7 @@ let typed = "";
 
 function showEnd(s: Summary, entry: Entry) {
   ui.end.hidden = false;
+  ui.feed.replaceChildren();
   ui.endScore.textContent = s.score.toLocaleString("en-US");
   ui.initialsWrap.hidden = false;
   ui.after.hidden = true;
@@ -568,14 +650,20 @@ function frame() {
       break;
   }
 
-  const aim = mode.kind === "attract" || (mode.kind === "run" && mode.bot) ? mode.bot!.pos : cursor;
+  const playing = mode.kind === "attract" || mode.kind === "run";
+  const aim = mode.kind === "attract" || (mode.kind === "run" && mode.bot) ? mode.bot!.pos : look;
+  shown.x = aim.x;
+  shown.y = aim.y;
   if (mode.kind === "run" && aimCount < AIM_MAX) {
     aimBuf[aimCount * 3] = now;
     aimBuf[aimCount * 3 + 1] = aim.x;
     aimBuf[aimCount * 3 + 2] = aim.y;
     aimCount++;
   }
-  ui.cross.style.transform = `translate(${aim.x}px, ${aim.y}px)`;
+  // In play the view turns and the crosshair stays centred; on menus it is the pointer.
+  if (playing && !(touch && !(mode.kind === "attract" || (mode.kind === "run" && mode.bot)))) world.setAim(aim.x, aim.y, view.w, view.h);
+  else world.setAim(null);
+  ui.cross.style.transform = playing ? `translate(${view.w / 2}px, ${view.h / 2}px)` : `translate(${cursor.x}px, ${cursor.y}px)`;
   if (ui.cross.classList.contains("hot") && Math.random() < 0.08) ui.cross.classList.remove("hot");
   world.update(now, dt, guides);
 }

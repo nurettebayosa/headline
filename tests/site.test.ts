@@ -61,4 +61,16 @@ describe("site", () => {
     );
     expect(inside.map((b) => b.note)).toEqual([]);
   });
+
+  it("is mirrored on the centre line: every angle and every box has a twin, so no side is heavier", () => {
+    for (const a of ANCHORS) {
+      const twin = ANCHORS.find((o) => o !== a && Math.abs(o.x + a.x) < 1e-9 && o.z === a.z && o.y === a.y && o.move === a.move);
+      expect(twin, a.label).toBeDefined();
+      if (a.move === "side") expect(twin!.dir).toBe(-a.dir);
+    }
+    for (const box of BLOCKS) {
+      const twin = BLOCKS.find((o) => Math.abs(o.x + box.x) < 1e-9 && o.z === box.z && o.w === box.w && o.h === box.h && o.y === box.y);
+      expect(twin, box.note).toBeDefined();
+    }
+  });
 });

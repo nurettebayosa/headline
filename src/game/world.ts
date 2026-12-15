@@ -10,22 +10,28 @@ export { ANCHORS };
 
 
 const PALETTE = {
-  bg: 0x16263d,
-  fog: 0x16263d,
-  floor: 0x3a4a60,
-  floorLine: 0x4f6a8e,
-  wall: 0x52647d,
-  cover: 0x7d8ea6,
-  coverTop: 0xa9b8cc,
-  trim: 0x00aeef,
+  // Golden hour above the clouds: warm sun, cool shade, and only the figures saturated.
+  bg: 0xf0c9a4,
+  fog: 0xe9c7a8,
+  roof: 0xa89d93,
+  wall: 0x7d8da3,
+  wallBand: 0x3fb8f0,
+  crate: 0x9a7650,
+  pillar: 0xb9b1a7,
+  stack: 0x5e7894,
+  stackTop: 0x7f98b3,
+  ink: 0x1b2434,
+  trim: 0x3fb8f0,
   enemy: 0xff5a4e,
   enemyVisor: 0xfff1d6,
-  ally: 0x00aeef,
+  ally: 0x3fb8f0,
   allyVisor: 0xe8f7ff,
   spark: 0xffd166,
 };
 
 const SPARKS = 24;
+/** Degrees across the screen that always stay in view: the pillars' angles plus a margin. */
+const FIT_H = 64;
 
 const EYE = new THREE.Vector3(SITE_EYE.x, SITE_EYE.y, SITE_EYE.z);
 
@@ -49,7 +55,7 @@ export class World {
   private peek: Peek | null = null;
   private allyDownAt = -1;
   private kick = 0;
-  private readonly baseLook = new THREE.Vector3(0, 1.35, -8);
+  private readonly baseLook = new THREE.Vector3(0, 1.95, -8);
   private readonly tmp = new THREE.Vector3();
   private readonly ndc = new THREE.Vector2();
   /** Replay camera: 0 = the player's own view, 1 = pushed in on the angle being replayed. */
@@ -57,8 +63,10 @@ export class World {
   private zoomAnchor = -1;
   private baseFov = 46;
   /** The player's view, kept apart from the camera so replay paths map through the original projection. */
-  private readonly gameCam = new THREE.PerspectiveCamera(46, 16 / 9, 0.1, 80);
+  private readonly gameCam = new THREE.PerspectiveCamera(46, 16 / 9, 0.1, 400);
   private readonly look = new THREE.Vector3();
+  /** Where the player is looking: a point on the aim ray. Null keeps the camera on the site's centre. */
+  private aimPoint: THREE.Vector3 | null = null;
   /** The sky: a dusk dome and a low cloud deck drifting over the walls. Built once. */
   private readonly clouds: THREE.Mesh[] = [];
   /** Hit sparks: one preallocated burst, reused for every hit. */
@@ -74,9 +82,9 @@ export class World {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
 
     this.scene.background = new THREE.Color(PALETTE.bg);
-    this.scene.fog = new THREE.Fog(PALETTE.fog, 22, 48);
+    this.scene.fog = new THREE.Fog(PALETTE.fog, 30, 110);
 
-    this.camera = new THREE.PerspectiveCamera(46, 16 / 9, 0.1, 80);
+    this.camera = new THREE.PerspectiveCamera(46, 16 / 9, 0.1, 400);
     this.camera.position.copy(EYE);
     this.camera.lookAt(this.baseLook);
 
@@ -133,69 +141,172 @@ export class World {
   }
 
   private lights() {
-    this.scene.add(new THREE.HemisphereLight(0xcfe6ff, 0x2a3446, 2.0));
-    const key = new THREE.DirectionalLight(0xfff2e0, 3.2);
-    key.position.set(-6, 12, 6);
+    this.scene.add(new THREE.HemisphereLight(0xcfe2ff, 0x6b5747, 1.7));
+    // Low warm sun from the front left: lit faces toward the player, long shadows running back.
+    const key = new THREE.DirectionalLight(0xffd6a8, 4.2);
+    key.position.set(-9, 9, 9);
     key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048);
     const c = key.shadow.camera;
-    c.left = -12;
-    c.right = 12;
-    c.top = 12;
-    c.bottom = -12;
+    c.left = -14;
+    c.right = 14;
+    c.top = 14;
+    c.bottom = -14;
     c.near = 1;
-    c.far = 40;
+    c.far = 50;
     key.shadow.bias = -0.0004;
+    key.shadow.normalBias = 0.02;
     this.scene.add(key);
-    const rim = new THREE.DirectionalLight(0x6fd3ff, 1.4);
-    rim.position.set(6, 4, -16);
+    // Back light: a thin bright rim on heads and edges, so a figure reads against any cover.
+    const rim = new THREE.DirectionalLight(0xfff0dc, 1.6);
+    rim.position.set(4, 6, -18);
     this.scene.add(rim);
   }
 
-  private box(w: number, h: number, d: number, x: number, y: number, z: number, color = PALETTE.cover, blocks = true) {
+  private box(w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material, blocks = true) {
     const geo = new THREE.BoxGeometry(w, h, d);
-    const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0.05 });
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y + h / 2, z);
     m.castShadow = true;
     m.receiveShadow = true;
     this.scene.add(m);
     if (blocks) this.cover.push(m);
-    // A thin lit edge along the top: reads as a crate and helps judge depth from far away.
-    const edge = new THREE.LineSegments(
-      new THREE.EdgesGeometry(geo),
-      new THREE.LineBasicMaterial({ color: PALETTE.coverTop, transparent: true, opacity: 0.55 }),
-    );
-    edge.position.copy(m.position);
-    this.scene.add(edge);
+    // Ink outline: a slightly larger back-face box. Boxes are convex, so the shell has no gaps.
+    const hull = new THREE.Mesh(geo, this.inkMat);
+    hull.position.copy(m.position);
+    hull.scale.set(1 + 0.06 / w, 1 + 0.06 / h, 1 + 0.06 / d);
+    this.scene.add(hull);
     return m;
   }
 
+  private readonly inkMat = new THREE.MeshBasicMaterial({ color: PALETTE.ink, side: THREE.BackSide });
+
+  /** A small canvas texture, painted once. */
+  private paint(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, repeat: [number, number] = [1, 1]) {
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    draw(c.getContext("2d")!);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(repeat[0], repeat[1]);
+    t.anisotropy = 4;
+    return t;
+  }
+
   private buildSite() {
-    const floor = new THREE.Mesh(
-      new THREE.PlaneGeometry(60, 60),
-      new THREE.MeshStandardMaterial({ color: PALETTE.floor, roughness: 0.95 }),
-    );
-    floor.rotation.x = -Math.PI / 2;
-    floor.receiveShadow = true;
-    this.scene.add(floor);
-    const grid = new THREE.GridHelper(60, 30, PALETTE.floorLine, PALETTE.floorLine);
-    (grid.material as THREE.Material).transparent = true;
-    (grid.material as THREE.Material).opacity = 0.35;
-    grid.position.y = 0.002;
-    this.scene.add(grid);
+    let seed = 7;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    // Roof: poured slabs two metres square, seams and a little weathering.
+    const roofTex = this.paint(256, 256, (g) => {
+      g.fillStyle = "#8c8279";
+      g.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 900; i++) {
+        g.fillStyle = `rgba(${rnd() < 0.5 ? "70,58,48" : "255,246,232"},${0.03 + rnd() * 0.05})`;
+        g.fillRect(rnd() * 256, rnd() * 256, 2 + rnd() * 6, 2 + rnd() * 6);
+      }
+      g.fillStyle = "rgba(60,50,44,0.55)";
+      g.fillRect(0, 0, 256, 3);
+      g.fillRect(0, 0, 3, 256);
+    }, [8.5, 12]);
+    const roof = new THREE.Mesh(new THREE.PlaneGeometry(17, 24), new THREE.MeshStandardMaterial({ map: roofTex, color: 0xffffff, roughness: 0.95 }));
+    roof.rotation.x = -Math.PI / 2;
+    roof.position.set(0, 0, -5.3);
+    roof.receiveShadow = true;
+    this.scene.add(roof);
+    // The roof's edge: a slab you can see the thickness of, then nothing but cloud below.
+    this.box(17.4, 0.9, 24.4, 0, -0.9, -5.3, new THREE.MeshStandardMaterial({ color: 0x8a7f78, roughness: 0.9 }), false);
 
-    const color: Record<Block["look"], number> = { wall: PALETTE.wall, cover: PALETTE.cover, top: PALETTE.coverTop };
-    for (const b of BLOCKS) this.box(b.w, b.h, b.d, b.x, b.y, b.z, color[b.look], b.blocks);
+    const crateTex = this.paint(128, 128, (g) => {
+      g.fillStyle = "#a9835a";
+      g.fillRect(0, 0, 128, 128);
+      for (let y = 0; y < 128; y += 21) {
+        g.fillStyle = `rgba(80,50,26,${0.12 + rnd() * 0.1})`;
+        g.fillRect(0, y, 128, 21);
+        g.fillStyle = "rgba(60,36,18,0.75)";
+        g.fillRect(0, y, 128, 2);
+      }
+      g.strokeStyle = "rgba(60,36,18,0.85)";
+      g.lineWidth = 9;
+      g.strokeRect(4, 4, 120, 120);
+      g.lineWidth = 7;
+      g.beginPath();
+      g.moveTo(8, 8);
+      g.lineTo(120, 120);
+      g.stroke();
+    });
+    const concreteTex = this.paint(128, 128, (g) => {
+      g.fillStyle = "#c4bcb2";
+      g.fillRect(0, 0, 128, 128);
+      for (let i = 0; i < 400; i++) {
+        g.fillStyle = `rgba(90,80,70,${0.04 + rnd() * 0.06})`;
+        g.fillRect(rnd() * 128, rnd() * 128, 1 + rnd() * 3, 1 + rnd() * 3);
+      }
+      g.fillStyle = "rgba(80,70,62,0.35)";
+      for (let y = 30; y < 128; y += 32) g.fillRect(0, y, 128, 2);
+    });
+    const wallTex = this.paint(256, 64, (g) => {
+      g.fillStyle = "#8a99ad";
+      g.fillRect(0, 0, 256, 64);
+      g.fillStyle = "#3fb8f0";
+      g.fillRect(0, 40, 256, 7);
+      g.fillStyle = "rgba(40,52,70,0.35)";
+      for (let x = 0; x < 256; x += 64) g.fillRect(x, 0, 2, 64);
+    });
+    const mats: Record<string, THREE.Material> = {
+      wall: new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.9 }),
+      parapet: new THREE.MeshStandardMaterial({ color: 0x8a99ad, roughness: 0.9 }),
+      crate: new THREE.MeshStandardMaterial({ map: crateTex, roughness: 0.85 }),
+      pillar: new THREE.MeshStandardMaterial({ map: concreteTex, roughness: 0.92 }),
+      stack: new THREE.MeshStandardMaterial({ color: PALETTE.stack, roughness: 0.7, metalness: 0.15 }),
+      stackTop: new THREE.MeshStandardMaterial({ color: PALETTE.stackTop, roughness: 0.7, metalness: 0.15 }),
+      clutter: new THREE.MeshStandardMaterial({ color: 0x6d8199, roughness: 0.8 }),
+    };
+    wallTex.repeat.set(4, 1);
+    const pick = (b: Block) =>
+      b.look === "wall" ? (b.h > 2 ? mats.wall : mats.parapet)
+      : !b.blocks ? mats.clutter
+      : b.look === "top" ? mats.stackTop
+      : /crate/.test(b.note) ? mats.crate
+      : /pillar/.test(b.note) ? mats.pillar
+      : mats.stack;
+    for (const b of BLOCKS) this.box(b.w, b.h, b.d, b.x, b.y, b.z, pick(b), b.blocks);
 
-    // Site marking on the floor: an original glyph, not any game's.
-    const mark = new THREE.Mesh(
-      new THREE.RingGeometry(1.1, 1.25, 6),
-      new THREE.MeshBasicMaterial({ color: PALETTE.trim, transparent: true, opacity: 0.45 }),
-    );
-    mark.rotation.x = -Math.PI / 2;
-    mark.position.set(-1.6, 0.01, -10.6);
-    this.scene.add(mark);
+    this.props(mats);
+  }
+
+  /** Rooftop furniture, mirrored like the site: none of it is cover, all of it says "a real roof". */
+  private props(mats: Record<string, THREE.Material>) {
+    const metal = new THREE.MeshStandardMaterial({ color: 0xc9d2dc, roughness: 0.45, metalness: 0.6 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x2c3544, roughness: 0.6 });
+    const add = (m: THREE.Mesh) => {
+      m.castShadow = true;
+      m.receiveShadow = true;
+      this.scene.add(m);
+      return m;
+    };
+    for (const sx of [-1, 1]) {
+      // Railings along the parapets.
+      for (let z = -16.5; z <= 2.5; z += 2.4) add(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.55, 0.06), metal)).position.set(sx * 8.2, 1.27, z);
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 19.2), metal)).position.set(sx * 8.2, 1.55, -7);
+      // AC units by the parapets, fan on top.
+      for (const z of [-6.8, -14.2]) {
+        this.box(1.4, 0.9, 1.1, sx * 7.0, 0, z, mats.clutter, false);
+        add(new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.05, 20), dark)).position.set(sx * 7.0, 0.93, z);
+      }
+      // Vent stacks.
+      const vent = add(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 1.1, 14), metal));
+      vent.position.set(sx * 7.3, 0.55, -10.6);
+      add(new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.22, 14), metal)).position.set(sx * 7.3, 1.2, -10.6);
+      // Water tanks on stilts behind the back wall: the skyline's landmark.
+      const tank = add(new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.25, 2.1, 24), new THREE.MeshStandardMaterial({ color: 0x9c6b4a, roughness: 0.8 })));
+      tank.position.set(sx * 4.6, 4.6, -19.5);
+      add(new THREE.Mesh(new THREE.ConeGeometry(1.35, 0.7, 24), dark)).position.set(sx * 4.6, 6.0, -19.5);
+      for (const [lx, lz] of [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]]) {
+        add(new THREE.Mesh(new THREE.BoxGeometry(0.12, 3.6, 0.12), dark)).position.set(sx * 4.6 + lx, 1.8, -19.5 + lz);
+      }
+    }
   }
 
   private figure(color: number, visor: number): Figure {
@@ -237,6 +348,12 @@ export class World {
 
   /** Where the head of the opponent on this angle shows on screen, in CSS pixels. */
   headOnScreen(anchorIndex: number, w: number, h: number) {
+    this.tmp.copy(this.headSpot(ANCHORS[anchorIndex])).project(this.gameCam);
+    return { x: (this.tmp.x * 0.5 + 0.5) * w, y: (-this.tmp.y * 0.5 + 0.5) * h };
+  }
+
+  /** Where that head is on the screen as the player sees it now, with the view turned toward the aim. */
+  headInView(anchorIndex: number, w: number, h: number) {
     this.tmp.copy(this.headSpot(ANCHORS[anchorIndex])).project(this.camera);
     return { x: (this.tmp.x * 0.5 + 0.5) * w, y: (-this.tmp.y * 0.5 + 0.5) * h };
   }
@@ -244,8 +361,10 @@ export class World {
   resize(w: number, h: number) {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    // Keep the whole site in view on narrow screens by widening the vertical field of view.
-    this.baseFov = w / h < 1.5 ? 56 : 46;
+    // Every angle must fit across the screen on any shape, portrait phones included: the vertical
+    // field of view is whatever gives at least FIT_H degrees across, never less than 46.
+    const across = THREE.MathUtils.degToRad(FIT_H) / 2;
+    this.baseFov = Math.max(46, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(across) / (w / h))));
     this.camera.fov = this.baseFov;
     this.camera.updateProjectionMatrix();
     this.gameCam.aspect = w / h;
@@ -254,6 +373,25 @@ export class World {
     this.gameCam.lookAt(this.baseLook);
     this.gameCam.updateProjectionMatrix();
     this.gameCam.updateMatrixWorld();
+  }
+
+  /**
+   * Turn the view toward an aim point given in the fixed reference view's pixels. The camera turns
+   * about the eye, so the ray through the screen centre is exactly the ray through (x, y) in the
+   * reference view: the crosshair stays centred, and picking, pre-aim and replays all keep working
+   * in one coordinate space. Pass null to look at the site's centre.
+   */
+  setAim(x: number, y: number, w: number, h: number): void;
+  setAim(off: null): void;
+  setAim(x: number | null, y = 0, w = 1, h = 1) {
+    if (x === null) {
+      this.aimPoint = null;
+      return;
+    }
+    this.ndc.set((x / w) * 2 - 1, -(y / h) * 2 + 1);
+    this.raycaster.setFromCamera(this.ndc, this.gameCam);
+    this.aimPoint ??= new THREE.Vector3();
+    this.aimPoint.copy(this.raycaster.ray.direction).multiplyScalar(12).add(this.raycaster.ray.origin);
   }
 
   /** Replays only: push the camera in on an angle, `amount` 0..1. The player's game never calls this. */
@@ -312,26 +450,36 @@ export class World {
   }
 
   private buildSky() {
-    // Dusk dome: deep navy overhead fading to the fog colour at the horizon, so far walls melt into it.
+    // Golden-hour dome: deep blue overhead, peach at the horizon, a warm glow round a low sun on the left.
+    const sunDir = new THREE.Vector3(-0.55, 0.12, -0.83).normalize();
     const dome = new THREE.Mesh(
-      new THREE.SphereGeometry(70, 32, 16),
+      new THREE.SphereGeometry(300, 32, 16),
       new THREE.ShaderMaterial({
         side: THREE.BackSide,
         depthWrite: false,
         fog: false,
-        uniforms: { top: { value: new THREE.Color(0x1a3358) }, horizon: { value: new THREE.Color(0x5d7ea3) }, glow: { value: new THREE.Color(0xc98a6e) } },
+        uniforms: {
+          top: { value: new THREE.Color(0x2f62ad) },
+          mid: { value: new THREE.Color(0x8fb3db) },
+          horizon: { value: new THREE.Color(0xffc896) },
+          sun: { value: new THREE.Color(0xfff1c9) },
+          sunDir: { value: sunDir },
+        },
         vertexShader: "varying vec3 vP; void main() { vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
         fragmentShader:
-          "uniform vec3 top; uniform vec3 horizon; uniform vec3 glow; varying vec3 vP;" +
-          "void main() { float h = clamp(vP.y, 0.0, 1.0); vec3 c = mix(horizon, top, pow(h, 0.55));" +
-          "c += glow * smoothstep(0.3, 0.0, h) * smoothstep(-0.1, -1.0, vP.z) * 0.35; gl_FragColor = vec4(c, 1.0); }",
+          "uniform vec3 top; uniform vec3 mid; uniform vec3 horizon; uniform vec3 sun; uniform vec3 sunDir; varying vec3 vP;" +
+          "void main() { float h = clamp(vP.y, -0.2, 1.0);" +
+          " vec3 c = mix(horizon, mid, smoothstep(0.0, 0.28, h)); c = mix(c, top, smoothstep(0.25, 0.9, h));" +
+          " float d = max(dot(vP, sunDir), 0.0);" +
+          " c += sun * (pow(d, 8.0) * 0.22 + pow(d, 90.0) * 0.4);" +
+          " c = mix(c, sun, smoothstep(0.9975, 0.9985, d));" +
+          " gl_FragColor = vec4(c, 1.0); }",
       }),
     );
     dome.position.copy(EYE);
     this.scene.add(dome);
 
-    // A low cloud deck, drawn like the rest of the site: flat-bottomed toon cumulus in two tones,
-    // painted once on a canvas and laid on a few wide planes that drift slowly.
+    // Toon cumulus, flat-bottomed, two tones: warm lit tops, lilac shade. Painted once.
     const c = document.createElement("canvas");
     c.width = 1024;
     c.height = 256;
@@ -356,25 +504,56 @@ export class World {
     g.beginPath();
     g.rect(0, 0, c.width, base);
     g.clip();
-    g.fillStyle = "#8fa6c2"; // shaded underside
+    g.fillStyle = "#c9a9c4";
     shape(0);
-    g.fillStyle = "#e9f1fa"; // lit tops
-    shape(-14);
+    g.fillStyle = "#fff1de";
+    shape(-16);
     g.restore();
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
+
+    // The sea of clouds below the roof: a flat warm floor to the horizon, banks of cumulus on it.
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshBasicMaterial({ color: 0xf6dcc4, fog: true }));
+    sea.rotation.x = -Math.PI / 2;
+    sea.position.set(0, -7, -60);
+    this.scene.add(sea);
+
+    // Tower tops standing out of the cloud sea, cool blue in the haze. Mirrored, like the site.
+    const towerMat = new THREE.MeshStandardMaterial({ color: 0x6f86ad, roughness: 0.9 });
+    const towers: [number, number, number, number][] = [
+      // x, z, width, top height
+      [14, -42, 5, 9],
+      [24, -58, 7, 16],
+      [36, -46, 4, 6],
+      [10, -70, 6, 21],
+      [46, -72, 8, 12],
+    ];
+    for (const [x, z, w, top] of towers) {
+      for (const sx of [-1, 1]) {
+        const t = new THREE.Mesh(new THREE.BoxGeometry(w, top + 8, w), towerMat);
+        t.position.set(sx * x, (top - 8) / 2 - 3, z);
+        this.scene.add(t);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(w * 0.4, 1.4, w * 0.4), towerMat);
+        cap.position.set(sx * x, top - 3 + 0.7, z);
+        this.scene.add(cap);
+      }
+    }
+
+    // Cloud banks: low ones lying on the sea, a few higher ones drifting across the sky.
     const deck: [number, number, number, number, number][] = [
       // x, y, z, width, opacity
-      [-16, 9.5, -46, 30, 0.9],
-      [18, 11, -54, 36, 0.8],
-      [-38, 12.5, -60, 40, 0.7],
+      [-30, -6, -40, 46, 1],
+      [26, -6.5, -48, 52, 1],
+      [0, -7, -70, 80, 1],
+      [-16, 12, -60, 34, 0.85],
+      [22, 15, -70, 40, 0.75],
     ];
     for (const [x, y, z, w, o] of deck) {
       const m = new THREE.Mesh(
         new THREE.PlaneGeometry(w, w * 0.25),
-        new THREE.MeshBasicMaterial({ map: tex, color: 0xb9cde4, transparent: true, opacity: o, depthWrite: false, fog: false }),
+        new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: o, depthWrite: false, fog: false }),
       );
-      m.position.set(x, y, z);
+      m.position.set(x, y + w * 0.125, z);
       m.renderOrder = -1;
       this.scene.add(m);
       this.clouds.push(m);
@@ -389,7 +568,7 @@ export class World {
     if (!this.enemy.root.visible || !this.peek) return null;
     this.enemy.root.updateMatrixWorld(true);
     this.ndc.set((x / w) * 2 - 1, -(y / h) * 2 + 1);
-    this.raycaster.setFromCamera(this.ndc, this.camera);
+    this.raycaster.setFromCamera(this.ndc, this.gameCam);
     const hits = this.raycaster.intersectObjects([...this.cover, this.enemy.head, this.enemy.body], false);
     const first = hits[0];
     if (!first) return null;
@@ -478,14 +657,14 @@ export class World {
     }
     for (const c of this.clouds) {
       c.position.x += dt * 0.35;
-      if (c.position.x > 80) c.position.x = -80; // wraps well outside the view at that depth
+      if (c.position.x > 120) c.position.x = -120; // wraps well outside the view at that depth
     }
 
     // Recoil kick and muzzle light decay.
     this.kick = Math.max(0, this.kick - dt * 9);
     this.muzzle.intensity = Math.max(0, this.muzzle.intensity - dt * 160);
     this.camera.position.set(EYE.x, EYE.y + this.kick * 0.015, EYE.z + this.kick * 0.03);
-    this.look.copy(this.baseLook);
+    this.look.copy(this.aimPoint ?? this.baseLook);
     if (this.zoom > 0 && this.zoomAnchor >= 0) {
       const e = this.zoom * this.zoom * (3 - 2 * this.zoom);
       this.look.lerp(this.headSpot(ANCHORS[this.zoomAnchor]), e * 0.9);

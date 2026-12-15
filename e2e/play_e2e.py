@@ -29,7 +29,9 @@ with sync_playwright() as p:
     board = ctx.new_page(); board.on("pageerror", lambda e: errors.append("board: " + str(e)))
     board.goto(URL + "/board", wait_until="networkidle")
     game = ctx.new_page(); game.on("pageerror", lambda e: errors.append("game: " + str(e)))
-    game.goto(URL + "/", wait_until="networkidle"); game.wait_for_timeout(1200)
+    # ?nolock: the test aims with the cursor. The view still turns toward the aim, the crosshair still
+    # sits in the centre, and a click still fires at the aim of the frame on screen.
+    game.goto(URL + "/?nolock", wait_until="networkidle"); game.wait_for_timeout(1200)
 
     # 1. every angle, opponent fully out (needs the dev build, where the world is exposed)
     if game.evaluate("() => !!window.__world"):
@@ -47,16 +49,19 @@ with sync_playwright() as p:
 
     # 2. a full run
     game.click("#play")
-    t0 = time.time(); shots = []; live_seen = None
+    t0 = time.time(); shots = []; live_seen = None; centred = None
     while time.time() - t0 < 130:
         if game.evaluate("() => window.__hta.mode()") == "end": break
         pk = game.evaluate("() => window.__hta.peek()")
         if pk:
             game.mouse.move(pk["x"], pk["y"])
+            game.wait_for_timeout(40)  # a frame, so the view on screen has turned to the aim
             if pk["live"] and pk["left"] > 220:
                 game.mouse.down(); game.mouse.up(); game.wait_for_timeout(60)
                 shots.append(game.evaluate("() => window.__hta.lastShot()"))
                 game.wait_for_timeout(90)
+        if pk and centred is None:
+            centred = game.evaluate("() => { const m = new DOMMatrix(getComputedStyle(document.getElementById('crosshair')).transform); return Math.abs(m.e - innerWidth / 2) < 1 && Math.abs(m.f - innerHeight / 2) < 1 }")
         if live_seen is None and time.time() - t0 > 20:
             live_seen = board.locator("#live-score").inner_text()
         game.wait_for_timeout(30)
@@ -68,6 +73,7 @@ with sync_playwright() as p:
     late = len(shots) - len(out)
     check(len(out) > 40 and all(s["hit"] and s["picked"] == "head" for s in out),
           f"every click on a head that was out landed on the head ({sum(s['hit'] for s in out)}/{len(out)}; {late} bot clicks came late)")
+    check(centred is True, "the crosshair sits in the centre of the screen while the view turns")
     check(bool(live_seen) and any(c.isdigit() for c in live_seen), f"the board showed the run live ({live_seen!r})")
     score = game.evaluate("() => window.__hta.score()")
     check(game.locator("#end-score").inner_text().replace(",", "").strip().startswith(str(score)[:3]), f"score screen shows {score}")
@@ -97,6 +103,27 @@ with sync_playwright() as p:
     check(slow, "the replay goes to slow motion around the shot")
 
     check(not errors, "no page errors" + (": " + "; ".join(errors) if errors else ""))
+
+    # 5. a phone: no pointer lock, the view holds still, and a tap on a head is the shot
+    phone = b.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
+    tp = phone.new_page(); tp.on("pageerror", lambda e: errors.append("phone: " + str(e)))
+    tp.goto(URL + "/", wait_until="networkidle"); tp.wait_for_timeout(600)
+    check(tp.locator("#play").inner_text().strip().lower() == "tap to play", "a phone is asked to tap, not click")
+    tp.tap("#play")
+    tapped = hit = 0
+    t0 = time.time()
+    while time.time() - t0 < 40 and hit < 3:
+        pk = tp.evaluate("() => window.__hta.peek()")
+        if pk and pk["live"]:
+            before = tp.evaluate("() => window.__hta.score()")
+            # a finger lands a little off the head: still a hit within the tap reach
+            tp.touchscreen.tap(pk["x"] + 8, pk["y"] + 6); tapped += 1
+            tp.wait_for_timeout(250)
+            if tp.evaluate("() => window.__hta.score()") > before: hit += 1
+        tp.wait_for_timeout(60)
+    check(hit >= 3, f"taps near a head score on a phone ({hit} of {tapped} taps)")
+    check(not tp.evaluate("() => !!document.pointerLockElement"), "a phone never locks the pointer")
+    phone.close()
     b.close()
 
 print(f"\n{len(fails)} failed" if fails else "\nall ok")

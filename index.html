@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0b1524" />
+    <meta name="theme-color" content="#2f62ad" />
     <meta name="description" content="A 90-second crosshair placement and trading drill, built for an esports event booth." />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -14,30 +14,33 @@
     <div id="crosshair" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
 
     <header id="hud" hidden>
-      <div class="hud-score"><span class="k">Score</span><output id="score">0</output></div>
-      <div class="hud-stage">
-        <span id="stage-name">Stage 1 · Hold</span>
-        <div class="bar"><i id="stage-bar"></i></div>
+      <div class="hud-pill">
+        <div class="hud-score"><output id="score">0</output><span class="k">Score</span></div>
+        <div class="hud-stage">
+          <span id="stage-name">Stage 1 · Hold</span>
+          <div class="bar"><i id="stage-bar"></i></div>
+        </div>
+        <div class="hud-mult"><output id="mult">x1</output><span class="k" id="streak">streak 0</span></div>
       </div>
-      <div class="hud-mult"><output id="mult">x1</output><span class="k" id="streak">streak 0</span></div>
     </header>
+    <ol id="feed" aria-hidden="true"></ol>
     <div id="pops" aria-hidden="true"></div>
     <div id="banner" role="status" aria-live="polite" hidden></div>
-    <div id="demo-tag" hidden>Demo run · click to play</div>
+    <div id="demo-tag" hidden><span class="for-mouse">Demo run · click to play</span><span class="for-touch">Demo run · tap to play</span></div>
 
     <main id="title" class="screen">
-      <div class="card title-card">
-        <p class="kicker">90-second drill</p>
-        <h1>Head<span>line</span></h1>
-        <p class="lede">Rest your crosshair where a head will appear. Click before they hide. When a teammate goes down, trade them.</p>
-        <button id="play" class="btn big">Click to play</button>
+      <div class="title-stack">
+        <h1 class="wordmark">Headline</h1>
+        <p class="lede">Rest your crosshair where a head will appear. <span>Hit it before they hide.</span> <span>When a teammate goes down, trade.</span></p>
+        <button id="play" class="btn play"><span class="for-mouse">Click to play</span><span class="for-touch">Tap to play</span></button>
         <ul class="how">
-          <li><b>Mouse only.</b> Aim with the cursor, click to shoot.</li>
-          <li><b>Listen.</b> Footsteps come from the side they will peek.</li>
-          <li><b>Pre-aim.</b> Already on the angle when they appear? Bonus.</li>
+          <li><b class="for-mouse">Mouse</b><b class="for-touch">Tap</b><span class="for-mouse">The view turns with your mouse. Click to shoot.</span><span class="for-touch">Tap a head to shoot it.</span></li>
+          <li><b>Listen</b><span>Footsteps come from the side they will peek.</span></li>
+          <li><b>Pre-aim</b><span>Already on the angle when they show? Bonus.</span></li>
         </ul>
+        <p class="rotate for-touch">Turn your phone sideways for a bigger view.</p>
       </div>
-      <aside class="card today" aria-labelledby="today-h">
+      <aside class="today" aria-labelledby="today-h">
         <h2 id="today-h">Today's best</h2>
         <ol id="today-list"><li class="empty">Be the first on the board.</li></ol>
       </aside>
