@@ -10,3 +10,6 @@ test-results/
 playwright-report/
 __pycache__/
 e2e/out/
+
+.vercel
+.env*
