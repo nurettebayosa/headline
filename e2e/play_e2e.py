@@ -10,12 +10,17 @@ staff use it: the board on one tab, the game on another, in the same browser pro
 3. Three initials, save, the title comes back on its own, and today's list has the name.
 4. The board tab showed the run live and lists the saved score.
 
-Run: npm run dev -- --port 5181, then  python e2e/play_e2e.py   (URL=... to point elsewhere)
+Run: npm run dev -- --port 5181, then  python e2e/play_e2e.py [URL]   (default localhost:5181)
 """
 import os, sys, time
 from playwright.sync_api import sync_playwright
 
-URL = os.environ.get("URL", "http://localhost:5181")
+# The URL comes from the first argument or $URL. Any other argument is an error, so a mistyped
+# run can never test localhost while you think it tests the live site.
+if len(sys.argv) > 2:
+    sys.exit("usage: python e2e/play_e2e.py [URL]")
+URL = (sys.argv[1] if len(sys.argv) > 1 else os.environ.get("URL", "http://localhost:5181")).rstrip("/")
+print(f"testing {URL}")
 fails = []
 def check(ok, what):
     print(("ok   " if ok else "FAIL ") + what)
