@@ -28,6 +28,9 @@ with sync_playwright() as p:
     errors = []
     board = ctx.new_page(); board.on("pageerror", lambda e: errors.append("board: " + str(e)))
     board.goto(URL + "/board", wait_until="networkidle")
+    board.wait_for_timeout(800)
+    check(board.locator("#replay").is_visible() and "demo" in board.locator("#replay-h").inner_text().lower(),
+          "before anyone saves, the board plays a demo moment")
     game = ctx.new_page(); game.on("pageerror", lambda e: errors.append("game: " + str(e)))
     # ?nolock: the test aims with the cursor. The view still turns toward the aim, the crosshair still
     # sits in the centre, and a click still fires at the aim of the frame on screen.

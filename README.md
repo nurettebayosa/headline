@@ -29,7 +29,8 @@ the footsteps, the camera pushing in on the angle like a kill-cam, slow motion f
 the shot, and their own crosshair path on top, captioned with what made it ("212 ms · pre-aimed ·
 headshot · trade"). It loops until the next player saves, so the queue has something to watch.
 The game records only the crosshair path and the peek timings (about 3 KB), and the board
-re-simulates the moment. That means no video and no network.
+re-simulates the moment. That means no video and no network. Before the first save of the day the
+board plays a demo moment, a real run recorded by the same code, so the big screen is never empty.
 
 The score card ends with one line of coaching from the player's own numbers, the habit that would
 add the most points next time ("Park your crosshair where the head will be before they peek").

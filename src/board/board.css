@@ -71,6 +71,8 @@ body.board {
 #replay-h { display: flex; align-items: center; gap: 0.8vw; margin: 0; white-space: nowrap; }
 #replay-h span { padding: 0.6vh 0.9vw; background: var(--sun); color: var(--ink-dark); border-radius: 8px; font: 800 italic clamp(16px, 1.3vw, 28px)/1 var(--display); text-transform: uppercase; letter-spacing: 0.05em; }
 #replay-name { font: 500 clamp(22px, 1.9vw, 42px)/1 var(--mono); letter-spacing: 0.12em; }
+.replay.demo #replay-h span { background: rgba(255, 255, 255, 0.16); color: var(--ink); }
+.replay.demo #replay-name { font: 800 italic clamp(18px, 1.5vw, 32px)/1 var(--display); letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
 .replay-cap { margin: 0; font: 500 clamp(16px, 1.3vw, 28px) var(--mono); color: var(--ink); }
 
 /* No moment yet: the space carries the pitch instead of sitting empty. */

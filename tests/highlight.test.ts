@@ -64,3 +64,13 @@ describe("highlight", () => {
     }
   });
 });
+
+describe("the board's demo moment", () => {
+  it("is a valid clip on a real angle, a head hit", async () => {
+    const { DEMO_CLIP } = await import("../src/board/demo-clip");
+    const { ANCHORS } = await import("../src/game/site");
+    expect(isClip(DEMO_CLIP)).toBe(true);
+    expect(DEMO_CLIP.anchor).toBeLessThan(ANCHORS.length);
+    expect(DEMO_CLIP.zone).toBe("head");
+  });
+});

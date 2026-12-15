@@ -9,6 +9,7 @@ import { allEntries, clearDay, listen, removeEntry } from "./store";
 import { registerOffline } from "../sw-register";
 import { isClip, type Clip } from "../core/highlight";
 import { Replay } from "./replay";
+import { DEMO_CLIP } from "./demo-clip";
 
 /**
  * The second monitor. It reads the booth's IndexedDB and listens on a BroadcastChannel, so it
@@ -56,18 +57,26 @@ function renderStaff() {
 
 const HIGHLIGHT_KEY = "headline-highlight";
 let replay: Replay | null = null;
-function showClip(c: Clip) {
+function showClip(c: Clip, demo = false) {
   replay ??= new Replay($("replay-view"), $("replay-canvas") as HTMLCanvasElement, $("replay-cross"), $("replay-cap"));
-  $("replay-name").textContent = c.name;
+  $("replay-h").querySelector("span")!.textContent = demo ? "Demo run" : "Best moment";
+  $("replay-name").textContent = demo ? "Your shot goes here next" : c.name;
+  $("replay").classList.toggle("demo", demo);
   $("replay").hidden = false;
   replay.play(c);
 }
+let shown = false;
 try {
   const saved = JSON.parse(localStorage.getItem(HIGHLIGHT_KEY) ?? "null");
-  if (isClip(saved)) showClip(saved);
+  if (isClip(saved)) {
+    showClip(saved);
+    shown = true;
+  }
 } catch {
-  /* nothing saved yet, or unreadable: the board works without it */
+  /* nothing saved yet, or unreadable: the demo below covers it */
 }
+// Before anyone has played: a demo moment, so the big screen is alive from the start.
+if (!shown && isClip(DEMO_CLIP)) showClip(DEMO_CLIP, true);
 
 listen((m) => {
   if (m.type === "live") {
