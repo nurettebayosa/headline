@@ -191,7 +191,7 @@ export class World {
     t.colorSpace = THREE.SRGBColorSpace;
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.repeat.set(repeat[0], repeat[1]);
-    t.anisotropy = 4;
+    t.anisotropy = Math.min(16, this.renderer.capabilities.getMaxAnisotropy());
     return t;
   }
 
@@ -206,9 +206,9 @@ export class World {
         g.fillStyle = `rgba(${rnd() < 0.5 ? "70,58,48" : "255,246,232"},${0.03 + rnd() * 0.05})`;
         g.fillRect(rnd() * 256, rnd() * 256, 2 + rnd() * 6, 2 + rnd() * 6);
       }
-      g.fillStyle = "rgba(60,50,44,0.55)";
-      g.fillRect(0, 0, 256, 3);
-      g.fillRect(0, 0, 3, 256);
+      // Seams 6 texels wide, split across the tile edge, so they stay a whole pixel at a distance.
+      g.fillStyle = "rgba(60,50,44,0.42)";
+      for (const [x, y, w, h] of [[0, 0, 256, 3], [0, 253, 256, 3], [0, 0, 3, 256], [253, 0, 3, 256]]) g.fillRect(x, y, w, h);
     }, [8.5, 12]);
     const roof = new THREE.Mesh(new THREE.PlaneGeometry(17, 24), new THREE.MeshStandardMaterial({ map: roofTex, color: 0xffffff, roughness: 0.95 }));
     roof.rotation.x = -Math.PI / 2;
@@ -216,7 +216,9 @@ export class World {
     roof.receiveShadow = true;
     this.scene.add(roof);
     // The roof's edge: a slab you can see the thickness of, then nothing but cloud below.
-    this.box(17.4, 0.9, 24.4, 0, -0.9, -5.3, new THREE.MeshStandardMaterial({ color: 0x8a7f78, roughness: 0.9 }), false);
+    // The slab's top sits 10 cm under the roof plane: level with it, the two fight for the same depth
+    // and the roof flickers between them whenever the view turns.
+    this.box(17.4, 0.9, 24.4, 0, -1.0, -5.3, new THREE.MeshStandardMaterial({ color: 0x8a7f78, roughness: 0.9 }), false);
 
     const crateTex = this.paint(128, 128, (g) => {
       g.fillStyle = "#a9835a";
