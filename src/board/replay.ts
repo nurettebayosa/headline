@@ -17,6 +17,8 @@ export class Replay {
   private last = 0;
   private peek: Peek | null = null;
   private readonly base = 1_000_000;
+  /** The picture inside the host: the player's own aspect, centred, so the recorded path still lines up. */
+  private box = { x: 0, y: 0, w: 0, h: 0 };
 
   constructor(
     private readonly host: HTMLElement,
@@ -29,7 +31,6 @@ export class Replay {
 
   play(c: Clip) {
     this.clip = c;
-    this.host.style.aspectRatio = String(c.aspect);
     this.cap.textContent = caption(c);
     if (!this.world) {
       this.world = new World(this.canvas);
@@ -42,7 +43,15 @@ export class Replay {
   private fit() {
     if (!this.world) return;
     const r = this.host.getBoundingClientRect();
-    if (r.width > 0 && r.height > 0) this.world.resize(r.width, r.height);
+    if (!(r.width > 0 && r.height > 0)) return;
+    const aspect = this.clip?.aspect ?? 16 / 9;
+    const w = Math.min(r.width, r.height * aspect);
+    const h = w / aspect;
+    this.box = { x: (r.width - w) / 2, y: (r.height - h) / 2, w, h };
+    Object.assign(this.canvas.style, { position: "absolute", left: `${this.box.x}px`, top: `${this.box.y}px`, width: `${w}px`, height: `${h}px` });
+    this.world.resize(w, h);
+    // A resize clears the canvas: draw again now, or a paused replay shows an empty frame.
+    if (this.clip) this.world.update(this.base + this.t, 0, false);
   }
 
   private restart() {
@@ -84,9 +93,9 @@ export class Replay {
       w.update(this.base + this.t, (real * rate) / 1000, false); // update() also draws the frame
     }
 
-    const r = this.host.getBoundingClientRect();
+    const b = this.box;
     const raw = aimAt(c, this.t);
     const a = w.mapAim(raw.x, raw.y, c.anchor);
-    this.cross.style.transform = `translate(${a.x * r.width}px, ${a.y * r.height}px)`;
+    this.cross.style.transform = `translate(${b.x + a.x * b.w}px, ${b.y + a.y * b.h}px) scale(1.4)`;
   }
 }

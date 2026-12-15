@@ -3,46 +3,43 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#0b1524" />
+    <meta name="theme-color" content="#2f62ad" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <title>Headline · Leaderboard</title>
   </head>
   <body class="board">
-    <header class="board-head">
-      <h1>Head<span>line</span></h1>
-      <p id="board-day"></p>
-    </header>
     <main class="board-main">
-      <section class="board-top" aria-labelledby="top-h">
+      <section class="tower" aria-labelledby="top-h">
+        <header class="tower-head">
+          <h1 class="wordmark">Headline</h1>
+          <p id="board-day"></p>
+        </header>
         <h2 id="top-h">Today's top 10</h2>
         <ol id="board-list"></ol>
+        <p class="alltime-row"><span>Best this event</span><output id="alltime">–</output></p>
       </section>
-      <aside class="board-side">
-        <section class="live card idle" id="live" aria-live="polite">
-          <h2>On the range</h2>
+      <section class="stage">
+        <div class="live idle" id="live" aria-live="polite">
+          <span class="live-tag">On the range</span>
           <p id="live-score">Waiting for the next player</p>
           <p id="live-meta"></p>
-        </section>
-        <section class="card replay" id="replay" hidden aria-labelledby="replay-h">
-          <h2 id="replay-h">Best moment · <span id="replay-name"></span></h2>
+        </div>
+        <section class="replay" id="replay" hidden aria-labelledby="replay-h">
           <div class="replay-view" id="replay-view">
             <canvas id="replay-canvas" aria-label="Replay of the latest player's best shot"></canvas>
             <div class="replay-cross" id="replay-cross" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
             <p class="replay-slow" aria-hidden="true">Slow motion</p>
           </div>
-          <p class="replay-cap" id="replay-cap"></p>
+          <div class="replay-bar">
+            <h2 id="replay-h"><span>Best moment</span><b id="replay-name"></b></h2>
+            <p class="replay-cap" id="replay-cap"></p>
+          </div>
         </section>
-        <section class="card latest">
-          <h2>Latest</h2>
-          <p id="latest">–</p>
-        </section>
-        <section class="card alltime">
-          <h2>Best this event</h2>
-          <p id="alltime">–</p>
-        </section>
-        <p class="board-cta">Step up. 90 seconds. Beat the board.</p>
-      </aside>
+        <div class="idle-hero" aria-hidden="true"><p>Hold the angle.<br />Hit the head.<br /><span>Trade your teammate.</span></p></div>
+        <p class="latest-row"><span>Latest</span><output id="latest">–</output></p>
+        <p class="board-cta">Step up <span>·</span> 90 seconds <span>·</span> Beat the board</p>
+      </section>
     </main>
     <dialog id="staff" aria-labelledby="staff-h">
       <h2 id="staff-h">Staff panel</h2>

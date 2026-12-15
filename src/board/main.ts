@@ -1,5 +1,6 @@
 import "@fontsource/barlow-condensed/600.css";
 import "@fontsource/barlow-condensed/800.css";
+import "@fontsource/barlow-condensed/800-italic.css";
 import "@fontsource/jetbrains-mono/500.css";
 import "../style.css";
 import "./board.css";
@@ -33,7 +34,9 @@ async function refresh() {
         .map(
           (e, i) =>
             `<li class="${e.id === lastSavedId ? "new" : ""}"><span class="r">${i + 1}</span><span class="n">${esc(e.name)}</span>` +
-            `<span class="m">${e.medianReactionMs ?? "–"} ms · ${Math.round(e.preAimRate * 100)}% pre-aimed</span><span class="s">${fmt(e.score)}</span></li>`,
+            `<span class="m">${e.medianReactionMs ?? "–"} ms · ${Math.round(e.preAimRate * 100)}% pre-aimed</span><span class="s">${fmt(e.score)}</span>` +
+            // Gap to the leader, the way a timing tower reads: the chase is the story, not the raw total.
+            `<span class="g">${i === 0 ? "Leader" : `−${fmt(best[0].score - e.score)}`}</span></li>`,
         )
         .join("")
     : `<li class="empty">No scores yet today. Be the first.</li>`;
