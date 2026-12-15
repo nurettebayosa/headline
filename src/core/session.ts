@@ -23,10 +23,17 @@ export interface StageSpec {
   tradeShare: number;
 }
 
+/**
+ * Tempo for people walking up to a booth, most of whom do not play shooters. A click reaction alone
+ * has a median near 273 ms (Human Benchmark), and a click on a large 2D target takes about 450–550 ms.
+ * Turning a first-person view onto a head 10–18 px across adds to that, so a newcomer needs roughly
+ * a second. Stage 1 leaves room for that and for a breath between peeks; stage 3 still asks for
+ * pre-aim (850 ms minus a reaction leaves little time to travel), which is the habit being taught.
+ */
 export const STAGES: readonly StageSpec[] = [
-  { n: 1, name: "Hold", durationMs: 30_000, windowMs: 1000, cueLeadMs: 450, gapMs: [380, 720], tradeShare: 0 },
-  { n: 2, name: "Trade", durationMs: 30_000, windowMs: 820, cueLeadMs: 360, gapMs: [280, 560], tradeShare: 0.35 },
-  { n: 3, name: "Clutch", durationMs: 30_000, windowMs: 640, cueLeadMs: 260, gapMs: [180, 440], tradeShare: 0.45 },
+  { n: 1, name: "Hold", durationMs: 30_000, windowMs: 1400, cueLeadMs: 650, gapMs: [700, 1100], tradeShare: 0 },
+  { n: 2, name: "Trade", durationMs: 30_000, windowMs: 1100, cueLeadMs: 500, gapMs: [500, 850], tradeShare: 0.35 },
+  { n: 3, name: "Clutch", durationMs: 30_000, windowMs: 850, cueLeadMs: 380, gapMs: [350, 650], tradeShare: 0.45 },
 ];
 
 export const COUNTDOWN_MS = 3000;
