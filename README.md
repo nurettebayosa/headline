@@ -72,7 +72,7 @@ becomes an "Open your skill card" button.
 
 ## Proof it holds up
 
-`npm test` runs six suites; the browser checks run against a real GPU through ANGLE.
+`npm test` runs eight suites (61 tests); the browser checks run against a real GPU through ANGLE.
 
 | Check | What it proves |
 |---|---|
@@ -81,6 +81,8 @@ becomes an "Open your skill card" button.
 | `tests/soak.test.ts` | 500 runs back to back by five kinds of player, from idle to perfect: every run ends on time, every number on the scorecard is real, better play always scores higher. |
 | `tests/highlight.test.ts` | The best moment is picked in the right order, cut and timed correctly, and junk from storage is rejected. |
 | `tests/coach.test.ts` | The coaching line picks the habit a coach would fix first and is never empty. |
+| `tests/board.test.ts`, `tests/card.test.ts` | Daily ranking, the name filter, the playtest CSV, the take-home card link (round trip, size, rejects), and the QR encoder (version, format word). |
+| `tests/spikes.test.ts` | The soak-only slow-frame log: matching each slow frame to the browser's evidence of its cause, and staying bounded. |
 | `e2e/play_e2e.py` | The real pages: every angle can be hit, a full run, initials, save, the QR read back with OpenCV and the card it opens, title, the board updating live, the replay of the player's best moment, and a phone run by tapping. |
 | `e2e/offline_e2e.py` | On a production build: one visit caches every page and asset; the game and board start with the network off; after a deploy a cached page never points at missing files; a browser still on the first cache recovers by itself. |
 | `e2e/soak.py` | The booth day: a bot plays 500 full runs in one page through the real score screen, idle save and title, logging memory, frame times and GPU objects after every reset. |
@@ -150,6 +152,21 @@ The repository carries what the IDE needs, so a clone opens ready to run:
 - **Inspection profile** (`.idea/inspectionProfiles/Project_Default.xml`). A full inspection pass, what it found
   and what changed, is in [`docs/inspections.md`](docs/inspections.md): 72 findings to 53, every one left
   explained. It is also how the service worker got a real type check (`tsconfig.sw.json`, run by `npm run check`).
+
+## Junie through JetBrains Air
+
+Twice, Junie, run through the Air CLI, worked on this repository as an independent second agent. Each time
+it had a clean checkout, no secrets and a narrow brief.
+
+- **A code review of ten commits** ([`docs/junie-review.md`](docs/junie-review.md), unedited, with our
+  verdict on each finding). Two real bugs our tests had missed (fonts not cached for offline use, walk-away
+  `FAN` counted as one player) are fixed, with tests that fail on the old code.
+- **An investigation of the soak's slow frames** ([`docs/soak-spikes.md`](docs/soak-spikes.md)). It
+  ranked the causes and added soak-only instrumentation. The instrumentation exposed a QR-encoder
+  stall, now 13–16× faster.
+
+The project guidelines Junie reads are in [`.junie/guidelines.md`](.junie/guidelines.md). The full story
+of how the game was built with agents, and what each tool did, is in [`AI_SHOWCASE.md`](AI_SHOWCASE.md).
 
 ## Project layout
 
