@@ -40,7 +40,8 @@ with sync_playwright() as p:
     board.keyboard.press("Control+Shift+S")
     board.fill("#event-input", "Fan Fest · Day <2>")
     board.click("#event-form button"); board.wait_for_timeout(500); board.keyboard.press("Escape")
-    check("fan fest · day 2" in board.locator("#board-day").inner_text().lower(), "the staff panel names the event on the board")
+    day_text = board.locator("#board-day").inner_text()
+    check("fan fest · day 2" in day_text.lower(), f"the staff panel names the event on the board ({day_text!r})")
     game = ctx.new_page(); game.on("pageerror", lambda e: errors.append("game: " + str(e)))
     # ?nolock: the test aims with the cursor. The view still turns toward the aim, the crosshair still
     # sits in the centre, and a click still fires at the aim of the frame on screen.

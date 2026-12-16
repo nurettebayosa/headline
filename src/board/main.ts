@@ -114,14 +114,16 @@ window.addEventListener("keydown", (ev) => {
   if (ev.ctrlKey && ev.shiftKey && ev.key.toLowerCase() === "s") {
     ev.preventDefault();
     if (staff.open) staff.close();
-    else staff.showModal();
+    else {
+      // Filled now, not on "toggle": that event is queued, and when it ran late it overwrote
+      // what staff had already typed, so the event name was saved empty.
+      eventInput.value = eventName();
+      staff.showModal();
+    }
   }
 });
 $("close-staff").addEventListener("click", () => staff.close());
 const eventInput = $("event-input") as HTMLInputElement;
-staff.addEventListener("toggle", () => {
-  if (staff.open) eventInput.value = eventName();
-});
 $("event-form").addEventListener("submit", (ev) => {
   ev.preventDefault();
   const name = cleanEvent(eventInput.value);
