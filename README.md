@@ -105,7 +105,7 @@ Every frame over 50 ms, on any screen, is logged with its cause ([`docs/soak-spi
 | JS heap after collection, every run | 5.2–6.1 MB from the first run to the last: nothing accumulates |
 | GPU objects after every reset | 92 geometries, 9 textures, 11 shader programs, 124 scene objects, identical in all 500 runs |
 | Frame time | median p95 17.8 ms, p99 18.3 ms (60 Hz display) |
-| Slow frames | none over 50 ms on any screen in 500 runs (worst 45 ms in play). An earlier soak had 11; an instrumented soak found no game cause for those and found a 50–90 ms score-screen stall from the QR encoder instead, now 13–16× faster ([`docs/soak-spikes.md`](docs/soak-spikes.md)). |
+| Slow frames | none over 50 ms on any screen in 500 runs (worst 45 ms in play). An earlier soak had 11; an instrumented soak found no game cause for those and found a 50–91 ms score-screen stall, after about one save in four, from the QR encoder instead, now 13–16× faster ([`docs/soak-spikes.md`](docs/soak-spikes.md)). |
 | Reset between players | median 0.3 ms, worst 1.0 ms |
 | Board heap through 500 saves and replays, after collection | 5.1–5.3 MB |
 
@@ -189,5 +189,5 @@ src/main.ts           one frame loop: title, attract, run, score screen
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). Not affiliated with Riot Games or any game publisher: no names, maps,
+MIT, see [LICENSE](LICENSE). A hackathon entry, not affiliated with or endorsed by Cloud9 or JetBrains. Not affiliated with Riot Games or any game publisher: no names, maps,
 art or sounds from any existing game are used.

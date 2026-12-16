@@ -70,8 +70,8 @@ about US$2.16 of credit).
 - It noticed that one of our soak logs came from an older build than we thought.
 
 We reviewed the patch (type check, 61 tests, build) and ran the next soak with it. During play there was
-no slow frame at all. The soak did show something the old one could not: a 50–90 ms stall on the score
-screen after every save. The attribution pointed at the QR code for the take-home card. The encoder
+no slow frame at all. The soak did show something the old one could not: a 50–91 ms stall on the score
+screen after about one save in four (121 of 500 runs). The attribution pointed at the QR code for the take-home card. The encoder
 allocated a fresh array for every module of every mask. It now reuses one buffer. It produces
 byte-identical codes (checked at four link lengths) 13–16× faster: 38–102 ms became 3–6 ms.
 
