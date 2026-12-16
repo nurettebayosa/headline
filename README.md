@@ -13,6 +13,8 @@ grey, ink outlines, and only the figures in full colour so a head always reads a
 
 **Play:** https://headline-booth.vercel.app · **Board:** https://headline-booth.vercel.app/board (open it in the same browser, ideally on a second screen)
 
+**Demo video (1:44):** https://youtu.be/XH3peNoQAT0
+
 ## How a run goes
 
 | | Stage | What changes |
