@@ -90,19 +90,20 @@ becomes an "Open your skill card" button.
 ![500 runs in a row: heap after each reset returns to the same floor, frame time flat](docs/soak.svg)
 
 500 full runs back to back in one page took 61.9 minutes at 20x game speed, with real frame times. They ran
-against the live production build (`2e84ecc`, https://headline-booth.vercel.app) on an integrated AMD Radeon GPU,
+against the live production build (`95a502e`, https://headline-booth.vercel.app) on an integrated AMD Radeon GPU,
 with the board open alongside and receiving every save and every replay. Before each heap sample the page
-collects garbage, so the number is what the page keeps, not how much garbage was waiting for the next sweep.
+collects garbage (the board too), so the number is what the page keeps, not how much garbage was waiting for the next sweep.
+Every frame over 50 ms, on any screen, is logged with its cause ([`docs/soak-spikes.md`](docs/soak-spikes.md)).
 
 | | Result |
 |---|---|
 | Runs finished, page errors | 500 of 500, 0 errors |
-| JS heap after collection, every run | 5.2–5.9 MB from the first run to the last: nothing accumulates |
-| GPU objects after every reset | 91 geometries, 9 textures, 11 shader programs, 123 scene objects, identical in all 500 runs |
+| JS heap after collection, every run | 5.2–6.1 MB from the first run to the last: nothing accumulates |
+| GPU objects after every reset | 92 geometries, 9 textures, 11 shader programs, 124 scene objects, identical in all 500 runs |
 | Frame time | median p95 17.8 ms, p99 18.3 ms (60 Hz display) |
-| Slow frames | one frame over 50 ms in 11 of 500 runs (worst 154 ms), all between runs 104 and 296 and none in the last 200; p99 in those runs stayed 18.2–18.8 ms. The cause is not identified; the clustering in one stretch of time points outside the game, but that is not proven. |
-| Reset between players | median 0.3 ms, worst 0.9 ms |
-| Board heap through 500 saves and replays | 5.2–8.8 MB |
+| Slow frames | none over 50 ms on any screen in 500 runs (worst 45 ms in play). An earlier soak had 11; an instrumented soak found no game cause for those and found a 50–90 ms score-screen stall from the QR encoder instead, now 13–16× faster ([`docs/soak-spikes.md`](docs/soak-spikes.md)). |
+| Reset between players | median 0.3 ms, worst 1.0 ms |
+| Board heap through 500 saves and replays, after collection | 5.1–5.3 MB |
 
 The summary, including the heap floor for each block of 50 runs, is in [`docs/soak-summary.json`](docs/soak-summary.json). To reproduce them, run
 `URL=<site> python e2e/soak.py 500 20`, then `python e2e/soak_chart.py`.

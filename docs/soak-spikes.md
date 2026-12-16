@@ -218,3 +218,17 @@ instrumentation above. Host CPU was sampled every ~3 s alongside (1179 samples: 
   sampled without a collection, unlike the game page, so the samples swung 5.4 <-> 16 MB and the last
   one happened to be high. Junie's board watcher holds 3 entries, so it is not the cause.
   `e2e/soak.py` now forces `gc()` on the board before each sample. A second soak checks it.
+
+## Second soak, with the QR fix (16 Dec 2026, live build `95a502e`)
+
+500 runs at speed 20 against https://headline-booth.vercel.app, same laptop, host CPU median 12 % (p95 39 %).
+
+- **0 frames over 50 ms on any screen** (play, score screen, title): no spike in the log at all. Worst frame in
+  play 45 ms; p95 17.8 ms, p99 18.3 ms. The score-screen stall is gone with the faster QR encoder.
+- **Board heap after collection: 5.1-5.3 MB through all 500 runs** (first sample 4.5 MB on an empty board).
+  The failure in the first soak was the measurement, not a leak.
+- Game heap after collection 5.7-6.1 MB; GPU objects 92 geometries / 9 textures / 11 programs / 124 scene objects in
+  every run (one more geometry and object than before: the trade's shot line, created once).
+- Two soaks without a slow frame in play, on the same code that once showed 11, and no game-side cause found by the
+  instrumentation. The old spikes are best explained by the laptop being busy (cause 1). Still not proven, so the
+  README says what was measured, not more.

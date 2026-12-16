@@ -3,16 +3,16 @@
  "speed": 20,
  "gpu": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)",
  "minutes": 61.9,
- "heapMB_first10pct": 5.6,
- "heapMB_last10pct": 5.8,
- "heapMB_max": 5.9,
+ "heapMB_first10pct": 5.7,
+ "heapMB_last10pct": 5.9,
+ "heapMB_max": 6.1,
  "frameP95_median": 17.8,
  "frameP99_median": 18.3,
- "frameWorst_max": 154.1,
+ "frameWorst_max": 45,
  "resetMs_median": 0.3,
- "resetMs_max": 0.9,
+ "resetMs_max": 1,
  "geometries": [
-  91
+  92
  ],
  "textures": [
   9
@@ -21,24 +21,24 @@
   11
  ],
  "sceneObjects": [
-  123
+  124
  ],
  "boardReplayShown": true,
  "pageErrors": [],
  "heapMB_floor_per_50_runs": [
   5.2,
   5.7,
-  5.7,
-  5.7,
   5.8,
   5.8,
   5.8,
   5.7,
-  5.7,
-  5.7
+  5.8,
+  5.8,
+  5.8,
+  5.8
  ],
  "boardHeapMB_range": [
-  5.2,
-  8.8
+  5.1,
+  5.3
  ]
 }
