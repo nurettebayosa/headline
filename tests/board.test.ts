@@ -62,4 +62,17 @@ describe("board", () => {
     // Entries saved before the per-stage counts existed leave those cells empty.
     expect(cols(lines[3]).slice(8)).toEqual(["", "", "", "", "", "", "1"]);
   });
+
+  it("gives no run number to names many people share (FAN, ???, nothing typed)", () => {
+    const rows = [
+      e("a", 10, { name: "FAN", at: 1 }),
+      e("b", 20, { name: "FAN", at: 2 }),
+      e("c", 30, { name: "???", at: 3 }),
+      e("d", 40, { name: "___", at: 4 }),
+      e("f", 50, { name: "AB_", at: 5 }),
+    ];
+    const last = (l: string) => l.split(",").at(-1);
+    const byName = Object.fromEntries(toCsv(rows).trim().split("\n").slice(1).map((l) => [l.split(",")[2] + l.split(",")[3], last(l)]));
+    expect(byName).toEqual({ FAN10: "", FAN20: "", "???30": "", ___40: "", AB_50: "1" });
+  });
 });

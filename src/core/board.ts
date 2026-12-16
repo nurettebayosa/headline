@@ -65,6 +65,12 @@ export function cleanName(raw: string): string {
   return BLOCKED.has(letters) ? "???" : name;
 }
 
+/** Names shared by many people: the walk-away default, a blocked name, or nothing typed. */
+const SHARED_NAMES = new Set(["FAN", "???"]);
+export function isPlayerName(name: string): boolean {
+  return !SHARED_NAMES.has(name) && /[^_]/.test(name);
+}
+
 export function toCsv(entries: readonly Entry[]): string {
   // Per-stage hits and the player's run number that day make a playtest readable straight from the
   // export: did stage 1 suit newcomers, and did the second run beat the first?
@@ -76,6 +82,8 @@ export function toCsv(entries: readonly Entry[]): string {
     const runOf = new Map<string, number>();
     const seen = new Map<string, number>();
     for (const e of [...list].sort((a, b) => a.at - b.at)) {
+      // FAN (walked away), ??? (blocked) and an empty name are many people, not one: no run number.
+      if (!isPlayerName(e.name)) continue;
       const n = (seen.get(e.name) ?? 0) + 1;
       seen.set(e.name, n);
       runOf.set(e.id, n);
@@ -83,7 +91,7 @@ export function toCsv(entries: readonly Entry[]): string {
     list.sort(compare).forEach((e, i) => {
       const stages = [0, 1, 2].flatMap((s) => [e.stageHits?.[s] ?? "", e.stagePeeks?.[s] ?? ""]);
       rows.push(
-        [day, i + 1, e.name, e.score, e.medianReactionMs ?? "", e.preAimRate.toFixed(3), e.accuracy.toFixed(3), new Date(e.at).toISOString(), ...stages, runOf.get(e.id)].join(","),
+        [day, i + 1, e.name, e.score, e.medianReactionMs ?? "", e.preAimRate.toFixed(3), e.accuracy.toFixed(3), new Date(e.at).toISOString(), ...stages, runOf.get(e.id) ?? ""].join(","),
       );
     });
   }

@@ -5,7 +5,7 @@
 // - Pages (HTML): network first, with a short timeout, so a new deployment shows up on the next load.
 //   With the cable unplugged (or a captive Wi-Fi that hangs), the cached page is served.
 // - /assets/: file names carry a content hash, so a cached file is never wrong: cache first.
-// - Install caches the pages and every asset they reference, so one online visit is enough
+// - Install caches the pages, every asset they reference and the fonts their CSS references, so one online visit is enough
 //   for the game and the board to start offline.
 /// <reference lib="webworker" />
 // Type-checked by tsconfig.sw.json (npm run check): `self` here is the service worker scope.
@@ -25,6 +25,13 @@ async function precache() {
     const html = await res.clone().text();
     await cache.put(page, res);
     for (const m of html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)) assets.add(m[1]);
+  }
+  // Fonts are referenced only from the bundled CSS, not from the HTML: scan the stylesheets too,
+  // or the first offline start falls back to system fonts.
+  for (const css of [...assets].filter((a) => a.endsWith(".css"))) {
+    const res = await fetch(css, { cache: "no-cache" });
+    if (!res.ok) continue;
+    for (const m of (await res.text()).matchAll(/url\((\/assets\/[^)"']+)\)/g)) assets.add(m[1]);
   }
   await cache.addAll([...assets]);
 }
@@ -60,17 +67,22 @@ function pageKey(url) {
  * @param {string} key
  */
 async function networkFirst(ev, req, key) {
-  const cache = await caches.open(CACHE);
+  const net = fetch(req).catch(() => null);
+  // Registered now, while the event is still active: when the timeout answers first, the late response
+  // is still stored. (waitUntil called after the response was sent throws, and the copy was lost.)
+  // The copy is cloned before the page receives the response, so the two bodies never compete.
+  ev.waitUntil(
+    net
+      .then((res) => {
+        const copy = res && res.ok ? res.clone() : null;
+        return copy && caches.open(CACHE).then((cache) => cache.put(key, copy));
+      })
+      .catch(() => {}),
+  );
   const timeout = new Promise((resolve) => setTimeout(resolve, NET_TIMEOUT_MS, null));
-  const net = fetch(req)
-    .then((res) => {
-      // The worker may be stopped once the response is sent: keep it alive until the copy is stored.
-      if (res.ok) ev.waitUntil(cache.put(key, res.clone()));
-      return res;
-    })
-    .catch(() => null);
   const res = await Promise.race([net, timeout]);
   if (res) return res;
+  const cache = await caches.open(CACHE);
   return (await cache.match(key, { ignoreVary: true })) ?? (await net) ?? Response.error();
 }
 
