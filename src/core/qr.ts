@@ -219,11 +219,15 @@ export function encodeQr(text: string, forceMask = -1): QrCode {
 function penalty(m: boolean[][]): number {
   const n = m.length;
   let score = 0;
+  // One reused row buffer: this runs for every row and column of all eight masks, so no
+  // allocation per position (the old per-position array made the score screen hitch ~40-100 ms).
+  const r: boolean[] = new Array(n);
   const line = (get: (a: number, b: number) => boolean) => {
     for (let a = 0; a < n; a++) {
+      for (let b = 0; b < n; b++) r[b] = get(a, b);
       let run = 1;
       for (let b = 1; b <= n; b++) {
-        if (b < n && get(a, b) === get(a, b - 1)) run++;
+        if (b < n && r[b] === r[b - 1]) run++;
         else {
           if (run >= 5) score += 3 + run - 5;
           run = 1;
@@ -231,11 +235,10 @@ function penalty(m: boolean[][]): number {
       }
       // Finder-like 1:1:3:1:1 with four light modules on one side.
       for (let b = 0; b + 10 < n; b++) {
-        const s = Array.from({ length: 11 }, (_, k) => get(a, b + k));
-        const core = s[0] && !s[1] && s[2] && s[3] && s[4] && !s[5] && s[6];
-        if (core && !s[7] && !s[8] && !s[9] && !s[10]) score += 40;
-        const rcore = s[4] && !s[5] && s[6] && s[7] && s[8] && !s[9] && s[10];
-        if (rcore && !s[0] && !s[1] && !s[2] && !s[3]) score += 40;
+        const core = r[b] && !r[b + 1] && r[b + 2] && r[b + 3] && r[b + 4] && !r[b + 5] && r[b + 6];
+        if (core && !r[b + 7] && !r[b + 8] && !r[b + 9] && !r[b + 10]) score += 40;
+        const rcore = r[b + 4] && !r[b + 5] && r[b + 6] && r[b + 7] && r[b + 8] && !r[b + 9] && r[b + 10];
+        if (rcore && !r[b] && !r[b + 1] && !r[b + 2] && !r[b + 3]) score += 40;
       }
     }
   };

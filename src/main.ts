@@ -14,6 +14,7 @@ import { cardLink, cardOf } from "./core/card";
 import { qrSvg } from "./core/qr";
 import { makeClip, pickBest, type Clip, type HitRecord } from "./core/highlight";
 import { registerOffline } from "./sw-register";
+import { SPIKE_MS, SpikeLog, loafEvidence, round1, type LoafLike, type Spike } from "./core/spikes";
 
 /*
  * One page, one loop. Everything that waits is a deadline checked in the frame loop, never a
@@ -375,7 +376,7 @@ function drive(session: Session, now: number, quiet: boolean, bot?: Bot) {
       if (Math.hypot(aim.x - head.x, aim.y - head.y) <= PRE_AIM_PX()) preAimed.add(ev.peek.id);
       if (ev.peek.kind === "trade") {
         if (!quiet) sfx.tagged();
-        banner("Trade!", "", "flash");
+        banner("Trade!", "Teammate down. Hit the shooter.", "flash");
       }
       bot?.reveal(ev.peek, now, head);
     } else if (ev.type === "escaped") {
@@ -606,7 +607,8 @@ type SoakRow = {
   programs: number;
   sceneObjects: number;
 };
-const soak = { done: 0, closed: false, frames: [] as number[], lastReal: 0, score: 0, titleMs: 0, startMs: 0, rows: [] as SoakRow[] };
+const spikeLog = new SpikeLog();
+const soak = { done: 0, closed: false, frames: [] as number[], lastReal: 0, score: 0, titleMs: 0, startMs: 0, rows: [] as SoakRow[], spikes: spikeLog.spikes };
 
 function soakRecord() {
   const f = [...soak.frames].sort((a, b) => a - b);
@@ -646,6 +648,9 @@ function soakNext() {
   soak.done++;
   soak.frames = [];
   soak.lastReal = 0;
+  watch.runStart = performance.now();
+  // The gap that holds the forced gc() above is the soak's own doing, as in the frame list.
+  watch.skip = true;
 }
 
 function soakFrame(real: number, session: Session) {
@@ -655,9 +660,87 @@ function soakFrame(real: number, session: Session) {
 }
 (window as unknown as { __soak: typeof soak }).__soak = soak;
 
+/*
+ * Spike log (docs/soak-spikes.md): every frame over SPIKE_MS in any mode, with what the page was
+ * doing, so the next soak can tell a GC pause, a shader compile, the board and the host apart.
+ * Only called, and the observers and heartbeat only exist, with ?soak.
+ */
+const watch = { prevStart: 0, prevWork: 0, heap: 0, programs: 0, runStart: 0, skip: false, pending: null as Spike | null };
+const heapNow = () => (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0;
+const toMB = (b: number) => (b ? round1(b / 2 ** 20) : null);
+
+function soakPhase(): string {
+  if (mode.kind === "run" || mode.kind === "attract") {
+    const p = mode.session.phase;
+    return p.kind === "stage" ? `stage ${p.stage.n}${mode.session.current ? ", peek live" : ""}` : p.kind;
+  }
+  if (mode.kind === "end") return mode.saved ? "saved" : "score screen";
+  return mode.kind;
+}
+
+/** At the top of frame(), before anything changes the mode: the state now is the state of the gap. */
+function spikeWatchStart(realNow: number) {
+  const heap = heapNow();
+  const programs = world.renderer.info.programs?.length ?? 0;
+  const gap = realNow - watch.prevStart;
+  if (watch.prevStart && !watch.skip && !soak.closed && gap > SPIKE_MS) {
+    const s: Spike = {
+      run: soak.done,
+      ms: round1(gap),
+      start: watch.prevStart,
+      end: realNow,
+      at: Math.round(performance.timeOrigin + watch.prevStart),
+      mode: mode.kind,
+      phase: soakPhase(),
+      sinceRunMs: Math.round(watch.prevStart - watch.runStart),
+      prevWorkMs: round1(watch.prevWork),
+      workMs: null,
+      heapBeforeMB: toMB(watch.heap),
+      heapAfterMB: toMB(heap),
+      programsBefore: watch.programs,
+      programsAfter: programs,
+      evidence: [],
+    };
+    if (spikeLog.addSpike(s)) watch.pending = s;
+  }
+  watch.skip = false;
+  watch.prevStart = realNow;
+  watch.heap = heap;
+  watch.programs = programs;
+}
+
+function spikeWatchEnd(realNow: number) {
+  watch.prevWork = performance.now() - realNow;
+  if (watch.pending) watch.pending.workMs = round1(watch.prevWork);
+  watch.pending = null;
+}
+
+if (SOAK) {
+  const types = PerformanceObserver.supportedEntryTypes ?? [];
+  if (types.includes("long-animation-frame")) {
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) spikeLog.addEvidence(loafEvidence(e as unknown as LoafLike));
+    }).observe({ type: "long-animation-frame" });
+  }
+  if (types.includes("longtask")) {
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) spikeLog.addEvidence({ kind: "longtask", start: round1(e.startTime), ms: round1(e.duration), name: e.name });
+    }).observe({ type: "longtask" });
+  }
+  // A timer, not a deadline in the loop, on purpose: it keeps ticking when rAF stalls in the GPU
+  // process, and stops only when this page's main thread is busy or the whole process is not running.
+  let beat = performance.now();
+  setInterval(() => {
+    const t = performance.now();
+    if (t - beat > 30) spikeLog.addEvidence({ kind: "timer", start: round1(beat), ms: round1(t - beat) });
+    beat = t;
+  }, 10);
+}
+
 // ---------- frame loop ----------
 function frame() {
   const realNow = performance.now();
+  if (SOAK) spikeWatchStart(realNow);
   const now = clock();
   const dt = Math.min(0.05, (now - lastFrame) / 1000);
   lastFrame = now;
@@ -719,6 +802,7 @@ function frame() {
   ui.cross.style.transform = playing ? `translate(${view.w / 2}px, ${view.h / 2}px)` : `translate(${cursor.x}px, ${cursor.y}px)`;
   if (ui.cross.classList.contains("hot") && Math.random() < 0.08) ui.cross.classList.remove("hot");
   world.update(now, dt, guides);
+  if (SOAK) spikeWatchEnd(realNow);
 }
 
 function stageGuides(s: Session) {

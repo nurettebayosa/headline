@@ -67,6 +67,11 @@ export class World {
   private readonly ally: Figure;
   private readonly guides: THREE.Mesh[] = [];
   private readonly tagRing: THREE.Mesh;
+  /** The shot that tags the teammate in a trade: from the shooter's head to the teammate, so the fall has a cause. */
+  private readonly tracer: THREE.Mesh;
+  private readonly tracerFrom = new THREE.Vector3();
+  private readonly tracerTo = new THREE.Vector3();
+  private readonly tracerDir = new THREE.Vector3();
   private readonly muzzle: THREE.PointLight;
   private peek: Peek | null = null;
   private allyDownAt = -1;
@@ -131,6 +136,13 @@ export class World {
     );
     this.tagRing.rotation.x = -Math.PI / 2;
     this.scene.add(this.tagRing);
+    this.tracer = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.045, 0.045, 1, 6, 1, true),
+      // Drawn over cover: it is a cue, so a crate between the shooter and the teammate must not hide it.
+      new THREE.MeshBasicMaterial({ color: PALETTE.enemy, transparent: true, opacity: 0, depthWrite: false, depthTest: false, fog: false }),
+    );
+    this.tracer.renderOrder = 10;
+    this.scene.add(this.tracer);
 
     this.muzzle = new THREE.PointLight(0xffd59e, 0, 6, 2);
     this.muzzle.position.set(0.35, 1.3, 6.6);
@@ -649,6 +661,13 @@ export class World {
           this.tagRing.position.set(end.x, 0.02, end.z);
           ring.opacity = Math.max(0, 0.9 - (now - this.allyDownAt) / 900);
           this.tagRing.scale.setScalar(1 + (now - this.allyDownAt) / 600);
+          // The shot itself: shooter's head to the teammate's chest, fading fast.
+          const from = this.tracerFrom.copy(this.headSpot(a));
+          const to = this.tracerTo.set(end.x, 0.9, end.z);
+          this.tracer.position.copy(from).add(to).multiplyScalar(0.5);
+          this.tracer.scale.set(1, from.distanceTo(to), 1);
+          this.tracer.quaternion.setFromUnitVectors(Y_AXIS, this.tracerDir.subVectors(to, from).normalize());
+          (this.tracer.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.95 - (now - this.allyDownAt) / 850);
         }
       } else {
         al.visible = false;
@@ -664,6 +683,7 @@ export class World {
       m.opacity += (target - m.opacity) * Math.min(1, dt * 4);
     }
     if (this.tagRing.material instanceof THREE.MeshBasicMaterial && (!p || p.kind !== "trade")) this.tagRing.material.opacity = 0;
+    if (!p || p.kind !== "trade" || now < p.revealAt) (this.tracer.material as THREE.MeshBasicMaterial).opacity = 0;
 
     // Sparks fly and fade; clouds drift and wrap.
     if (this.sparks.visible) {
@@ -712,6 +732,7 @@ export class World {
 }
 
 /** The teammate in a trade runs from behind the player toward the site and is tagged there. */
+const Y_AXIS = new THREE.Vector3(0, 1, 0);
 const ALLY_FROM = new THREE.Vector3(3.5, 0, 1.5);
 const ALLY_TO = new THREE.Vector3(1.2, 0, -2.2);
 

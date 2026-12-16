@@ -4,13 +4,16 @@ score screen, nobody types (the idle timer saves the score as FAN), confirmation
 The game clock runs SPEED times faster; frame times are real. After each full reset the page logs
 JS heap, frame-time p95/p99/worst, the cost of the reset, and the renderer's live GPU objects.
 The board runs alongside in the same browser, receiving every save and replaying every best moment;
-its heap is sampled every 25 runs.
+its heap is sampled every 25 runs, after a forced collection (like the game page), so the log shows retained memory.
 
 Run: npm run dev -- --port 5181 (or a production build: npm run build && npx vite preview --port 5181)
      python e2e/soak.py [runs=500] [speed=20]
 Writes e2e/out/soak.csv and e2e/out/soak.json; fails if memory or GPU objects keep growing.
+Also writes e2e/out/soak_spikes.json: every game frame over 50 ms with its run, phase and evidence,
+next to the board page's own stalls at the same moment (how to read it: docs/soak-spikes.md).
 """
 import csv, json, os, sys, time
+from collections import Counter
 from playwright.sync_api import sync_playwright
 
 RUNS = int(sys.argv[1]) if len(sys.argv) > 1 else 500
@@ -27,11 +30,19 @@ with sync_playwright() as p:
     # The second screen runs all day too: it gets every save and replays every best moment.
     board = ctx.new_page(); board.on("pageerror", lambda e: errors.append("board: " + str(e)))
     board.goto(f"{URL}/board", wait_until="networkidle")
+    # The board's own stalls, in epoch ms like the game's spike log: a stall in both pages at once
+    # points at what they share (GPU process, host), one in the board alone at the board's work.
+    board.evaluate("""() => { const out = window.__boardSpikes = []; const at = (t) => Math.round(performance.timeOrigin + t);
+        let prev = 0; const tick = (t) => { if (prev && t - prev > 50 && out.length < 5000) out.push({ kind: 'frame', at: at(prev), ms: Math.round((t - prev) * 10) / 10 }); prev = t; requestAnimationFrame(tick); };
+        requestAnimationFrame(tick);
+        for (const type of ['long-animation-frame', 'longtask']) if ((PerformanceObserver.supportedEntryTypes || []).includes(type))
+            new PerformanceObserver((l) => { for (const e of l.getEntries()) if (out.length < 5000) out.push({ kind: type, at: at(e.startTime), ms: Math.round(e.duration * 10) / 10,
+                scripts: (e.scripts || []).slice(0, 3).map((s) => `${Math.round(s.duration)} ms ${s.invoker}`) }); }).observe({ type }); }""")
     pg = ctx.new_page()
     pg.on("pageerror", lambda e: errors.append(str(e)))
     pg.goto(f"{URL}/?soak={RUNS}&speed={SPEED}", wait_until="networkidle")
     renderer = pg.evaluate("() => { const c = document.createElement('canvas').getContext('webgl2'); const d = c.getExtension('WEBGL_debug_renderer_info'); return d ? c.getParameter(d.UNMASKED_RENDERER_WEBGL) : '?' }")
-    BOARD_JS = """() => { let n = 0; return { heapMB: Math.round(performance.memory.usedJSHeapSize / 1048576 * 10) / 10,
+    BOARD_JS = """() => { window.gc?.(); return { heapMB: Math.round(performance.memory.usedJSHeapSize / 1048576 * 10) / 10,
         replay: !document.getElementById('replay').hidden, rows: document.querySelectorAll('#board-list li').length } }"""
     t0 = time.time(); last = -1; board_log = []
     while True:
@@ -45,7 +56,22 @@ with sync_playwright() as p:
     rows = pg.evaluate("() => window.__soak.rows")
     board.wait_for_timeout(1500)
     bs = board.evaluate(BOARD_JS); bs["run"] = len(rows); board_log.append(bs)
+    spikes = pg.evaluate("() => window.__soak.spikes")
+    board_spikes = board.evaluate("() => window.__boardSpikes")
     b.close()
+
+for s in spikes:
+    s["board"] = [e for e in board_spikes if e["at"] < s["at"] + s["ms"] + 20 and e["at"] + e["ms"] > s["at"] - 20]
+spike_summary = {
+    "thresholdMs": 50, "count": len(spikes), "runsWithSpikes": len({s["run"] for s in spikes}),
+    "byMode": Counter(s["mode"] for s in spikes), "byPhase": Counter(s["phase"] for s in spikes),
+    "withLoaf": sum(any(e["kind"] == "loaf" for e in s["evidence"]) for s in spikes),
+    "withTimerGap": sum(any(e["kind"] == "timer" for e in s["evidence"]) for s in spikes),
+    "withBoardStall": sum(bool(s["board"]) for s in spikes),
+    "programsChanged": sum(s["programsAfter"] != s["programsBefore"] for s in spikes),
+}
+json.dump({"summary": spike_summary, "spikes": spikes, "board": board_spikes}, open(os.path.join(OUT, "soak_spikes.json"), "w"), indent=1)
+print("spikes:", json.dumps(spike_summary))
 
 with open(os.path.join(OUT, "soak.csv"), "w", newline="") as f:
     w = csv.DictWriter(f, fieldnames=list(rows[0].keys())); w.writeheader(); w.writerows(rows)
