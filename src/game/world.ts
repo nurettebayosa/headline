@@ -55,6 +55,8 @@ type Figure = {
   root: THREE.Group;
   head: THREE.Mesh;
   body: THREE.Mesh;
+  /** Arms and rifle: a click on them is a body shot, so the gear never eats a fair hit. */
+  limbs: THREE.Mesh[];
 };
 
 export class World {
@@ -167,6 +169,20 @@ export class World {
     this.sparks.frustumCulled = false;
     this.sparks.visible = false;
     this.scene.add(this.sparks);
+    this.warmUp();
+  }
+
+  /**
+   * Compile every shader before the first player, with everything that is normally hidden shown for one
+   * frame: otherwise the opponent's, the teammate's and the sparks' programs (and their shadow passes)
+   * compile the first time each appears, mid-run (18 Dec soak: a 58 ms frame in run 1, stage 1).
+   */
+  private warmUp() {
+    const hidden = [this.enemy.root, this.ally.root, this.sparks];
+    for (const o of hidden) o.visible = true;
+    this.renderer.compile(this.scene, this.camera);
+    this.renderer.render(this.scene, this.camera);
+    for (const o of hidden) o.visible = false;
   }
 
   private lights() {
@@ -342,34 +358,98 @@ export class World {
 
   private figure(color: number, visor: number): Figure {
     const root = new THREE.Group();
-    // A dark back-face shell around the figure: a cheap outline that keeps it readable on any cover.
+    // A dark back-face shell around every part: a cheap outline that keeps it readable on any cover.
     const shellMat = new THREE.MeshBasicMaterial({ color: 0x050a12, side: THREE.BackSide });
     const mat = toon({ color, roughness: 0.4, emissive: color, emissiveIntensity: 0.55 });
+    // Gear in a darker shade of the team colour: helmet, shoulder plates, gloves. Same hue, so the
+    // figure still reads as one colour from the back of the queue.
+    const gearColor = new THREE.Color(color).multiplyScalar(0.62).getHex();
+    const gear = toon({ color: gearColor, emissive: gearColor, emissiveIntensity: 0.35 });
+    const rifleMat = toon({ color: 0x232c3d });
+    const outline = (m: THREE.Mesh, k: number) => {
+      const sh = new THREE.Mesh(m.geometry, shellMat);
+      sh.position.copy(m.position);
+      sh.quaternion.copy(m.quaternion);
+      sh.scale.copy(m.scale).multiplyScalar(k);
+      root.add(sh);
+    };
     // One turned profile from the feet to the neck: narrow at the hips, broad at the chest, rounded
     // shoulders. A silhouette that reads as a person at 20 m, and still one mesh to pick.
+    // From the hips up; the legs are their own parts below.
     const profile = [
-      [0, 0.12], [0.15, 0.14], [0.19, 0.3], [0.18, 0.62], [0.2, 0.8], [0.27, 1.05], [0.31, 1.24], [0.29, 1.33], [0.2, 1.41], [0.08, 1.45], [0, 1.46],
+      [0, 0.6], [0.17, 0.62], [0.2, 0.8], [0.27, 1.05], [0.31, 1.24], [0.29, 1.33], [0.2, 1.41], [0.08, 1.45], [0, 1.46],
     ].map(([r, y]) => new THREE.Vector2(r, y));
     const body = new THREE.Mesh(new THREE.LatheGeometry(profile, 20), mat);
-    body.position.y = 0;
     body.castShadow = true;
     const head = new THREE.Mesh(new THREE.SphereGeometry(HEAD_R, 20, 14), mat);
     head.position.y = HEAD_Y - 0.02;
     head.castShadow = true;
-    const band = new THREE.Mesh(
-      new THREE.BoxGeometry(0.22, 0.05, 0.08),
-      new THREE.MeshBasicMaterial({ color: visor }),
-    );
-    band.position.set(0, HEAD_Y, 0.12);
-    const bodyShell = new THREE.Mesh(body.geometry, shellMat);
-    bodyShell.position.copy(body.position);
-    bodyShell.scale.set(1.1, 1.02, 1.1);
-    const headShell = new THREE.Mesh(head.geometry, shellMat);
-    headShell.position.copy(head.position);
-    headShell.scale.setScalar(1.14);
-    root.add(body, head, band, bodyShell, headShell);
+    // The helmet is a hair larger than the head and never picked: the head sphere stays the target.
+    const helmetColor = new THREE.Color(0x2a3346).lerp(new THREE.Color(color), 0.12).getHex();
+    const helmet = new THREE.Mesh(new THREE.SphereGeometry(HEAD_R * 1.05, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), toon({ color: helmetColor }));
+    helmet.position.copy(head.position);
+    helmet.castShadow = true;
+    // A wide visor that glows: the one bright mark on the head, where the crosshair belongs.
+    const band = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.065, 0.07), new THREE.MeshBasicMaterial({ color: visor }));
+    band.position.set(0, HEAD_Y, 0.118);
+    root.add(body, head, helmet, band);
+    outline(body, 1.06);
+    outline(head, 1.14);
+
+    const limbs: THREE.Mesh[] = [];
+    const part = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, pick = false) => {
+      const mesh = new THREE.Mesh(geo, m);
+      mesh.position.set(x, y, z);
+      mesh.rotation.set(rx, ry, rz);
+      mesh.castShadow = true;
+      root.add(mesh);
+      outline(mesh, 1.18);
+      if (pick) limbs.push(mesh);
+      return mesh;
+    };
+    // Legs and boots.
+    for (const sx of [-1, 1]) {
+      const hip = new THREE.Vector3(sx * 0.1, 0.68, 0);
+      const ankle = new THREE.Vector3(sx * 0.12, 0.1, 0.02);
+      const len = hip.distanceTo(ankle);
+      const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(Y_AXIS, ankle.clone().sub(hip).normalize()));
+      part(new THREE.CylinderGeometry(0.09, 0.075, len, 10), gear, (hip.x + ankle.x) / 2, (hip.y + ankle.y) / 2, (hip.z + ankle.z) / 2, e.x, e.y, e.z, true);
+      part(new THREE.BoxGeometry(0.12, 0.09, 0.22), rifleMat, sx * 0.12, 0.045, 0.05, 0, 0, 0, true);
+    }
+    // A belt over the join of body and legs.
+    part(new THREE.CylinderGeometry(0.2, 0.18, 0.09, 16), rifleMat, 0, 0.65, 0, 0, 0, 0, true);
+    // Shoulder plates.
+    for (const sx of [-1, 1]) part(new THREE.BoxGeometry(0.15, 0.08, 0.22), gear, sx * 0.27, 1.3, 0, 0, 0, sx * -0.25);
+    // The rifle at port arms, diagonal across the chest: the one silhouette that says "soldier"
+    // from the back of the queue, and it stays below the head and inside the shoulders.
+    const tilt = 0.55;
+    const dir = new THREE.Vector3(Math.cos(tilt), Math.sin(tilt), 0);
+    const perp = new THREE.Vector3(-Math.sin(tilt), Math.cos(tilt), 0);
+    const mid = new THREE.Vector3(0, 1.12, 0.3);
+    const at = (along: number, across = 0) => mid.clone().addScaledVector(dir, along).addScaledVector(perp, across);
+    part(new THREE.BoxGeometry(0.5, 0.075, 0.07), rifleMat, mid.x, mid.y, mid.z, 0, 0, tilt, true);
+    const muzzle = at(0.36);
+    part(new THREE.CylinderGeometry(0.017, 0.017, 0.22, 8), rifleMat, muzzle.x, muzzle.y, muzzle.z, 0, 0, tilt - Math.PI / 2, true);
+    const mag = at(0.02, -0.08);
+    part(new THREE.BoxGeometry(0.05, 0.13, 0.06), rifleMat, mag.x, mag.y, mag.z, 0, 0, tilt, true);
+    const stock = at(-0.3, -0.02);
+    part(new THREE.BoxGeometry(0.14, 0.09, 0.06), rifleMat, stock.x, stock.y, stock.z, 0, 0, tilt, true);
+    // Arms: shoulder to elbow to hand, each a cylinder laid between two points.
+    const limb = (a: THREE.Vector3, b: THREE.Vector3, radius: number, m: THREE.Material) => {
+      const len = a.distanceTo(b);
+      // Rotation first, so the outline shell made inside part() gets the same one.
+      const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(Y_AXIS, b.clone().sub(a).normalize()));
+      return part(new THREE.CylinderGeometry(radius, radius * 0.9, len, 10), m, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2, e.x, e.y, e.z, true);
+    };
+    const hands = [at(-0.12, -0.03), at(0.18, -0.03)];
+    for (const [k, sx] of [[0, -1], [1, 1]] as const) {
+      const shoulder = new THREE.Vector3(sx * 0.27, 1.28, 0.02);
+      const elbow = new THREE.Vector3(sx * 0.31, 1.06, 0.16);
+      limb(shoulder, elbow, 0.055, mat);
+      limb(elbow, hands[k], 0.048, gear);
+    }
     this.scene.add(root);
-    return { root, head, body };
+    return { root, head, body, limbs };
   }
 
   headSpot(a: Anchor) {
@@ -603,11 +683,11 @@ export class World {
     this.enemy.root.updateMatrixWorld(true);
     this.ndc.set((x / w) * 2 - 1, -(y / h) * 2 + 1);
     this.raycaster.setFromCamera(this.ndc, this.gameCam);
-    const hits = this.raycaster.intersectObjects([...this.cover, this.enemy.head, this.enemy.body], false);
+    const hits = this.raycaster.intersectObjects([...this.cover, this.enemy.head, this.enemy.body, ...this.enemy.limbs], false);
     const first = hits[0];
     if (!first) return null;
     if (first.object === this.enemy.head) return { zone: "head" };
-    if (first.object === this.enemy.body) return { zone: "body" };
+    if (first.object === this.enemy.body || this.enemy.limbs.includes(first.object as THREE.Mesh)) return { zone: "body" };
     return null;
   }
 

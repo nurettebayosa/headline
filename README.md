@@ -10,6 +10,14 @@ with a reticle locked on the head.
 
 The look is a cel-shaded rooftop at golden hour: three flat light bands, warm mauve shade instead of
 grey, ink outlines, and only the figures in full colour so a head always reads against the site.
+The figures are soldiers you can read from the back of the queue (dark helmet, a glowing visor where
+the crosshair belongs, a rifle at port arms) and only the head sphere scores as a head.
+
+Everything on top of the 3D view is dressed as a **live broadcast**, because at a booth the player
+is the show: a LIVE bug, a lower third that says "Next up · you", a scorebug during the run, a
+stinger between stages, and a player card at the end. Ink plates with one cut corner, upright
+condensed caps, mono for every measured number; sun yellow only for the action and for headshots,
+coral only for the opponent and for LIVE.
 
 **Play:** https://headline-booth.vercel.app · **Board:** https://headline-booth.vercel.app/board (open it in the same browser, ideally on a second screen)
 
@@ -28,7 +36,18 @@ already on the angle at the reveal (**pre-aimed**), a bonus for a trade, speed i
 and a streak multiplier up to x4. Every shot kicks the crosshair open; a hit draws a marker on it (yellow for a head), and when a
 teammate goes down the screen edge flushes red. All of it lives in the overlay: the 3D view never moves
 at the moment of a shot. The score screen turns that into a skill card: median reaction,
-pre-aim rate, headshot rate, trades won, accuracy, best streak.
+pre-aim rate, headshot rate, trades won, accuracy, best streak, under a tier
+(Rookie, Contender, Pro, Headliner).
+
+## The score to beat
+
+The previous edition's winning booth game let visitors go up against Cloud9 pros, and many played
+again. Headline makes that a setting: on the board's staff panel, staff enter a name and a
+score (a pro who stopped by, or the house). From then on the title shows **To beat V1C 31,250**, the
+result card says "You beat V1C by 7,600." or "12,400 short of V1C.", the board pins the target above
+today's top ten and marks every row that beat it, and the ticker counts how many players have.
+With no target set, today's leader is the one to beat. The name is cleaned the same way as initials
+(letters and digits, 2 to 12), so nothing odd reaches the big screen.
 
 ## The big-screen moment
 
@@ -44,12 +63,12 @@ The scorecard ends with one line of coaching from the player's own numbers, the 
 add the most points next time ("Park your crosshair where the head will be before they peek").
 
 **A card to take home.** After saving, the score screen shows a QR code. The phone camera opens the
-player's skill card: initials, score, rank that day, the six numbers and the coaching line, with a
+player's card: initials, tier, score, rank that day, the six numbers and the coaching line, with a
 share button and a "Save image for your story" button that draws a 1080x1920 PNG on the phone itself. The whole card rides in the link's `#fragment` (about 80 characters), so the booth
 needs no server and no Wi-Fi, and the fragment never leaves the phone. The QR encoder is about 250
 lines in the repo with no dependency; the e2e reads the code off the screen with OpenCV and opens
 the card it points to. On a touch screen, where the player already holds the phone, the code
-becomes an "Open your skill card" button.
+becomes an "Open your player card" button.
 
 ## Built for a booth, not a browser tab
 
@@ -76,7 +95,7 @@ becomes an "Open your skill card" button.
 
 ## Proof it holds up
 
-`npm test` runs nine suites (68 tests); the browser checks run against a real GPU through ANGLE.
+`npm test` runs ten suites (78 tests); the browser checks run against a real GPU through ANGLE.
 
 | Check | What it proves |
 |---|---|
@@ -85,10 +104,12 @@ becomes an "Open your skill card" button.
 | `tests/soak.test.ts` | 500 runs back to back by five kinds of player, from idle to perfect: every run ends on time, every number on the scorecard is real, better play always scores higher. |
 | `tests/highlight.test.ts` | The best moment is picked in the right order, cut and timed correctly, scrubbing out of order gives the same frame every time, and junk from storage is rejected. |
 | `tests/coach.test.ts` | The coaching line picks the habit a coach would fix first and is never empty. |
+| `tests/tobeat.test.ts` | The score to beat: what staff type is cleaned or refused, the beat line reads right when ahead, level or short, and the tiers are ordered. |
 | `tests/board.test.ts`, `tests/card.test.ts` | Daily ranking, the name filter, the playtest CSV, the take-home card link (round trip, size, rejects), and the QR encoder (version, format word). |
-| `tests/guards.test.ts` | Playtest notes as checks that fail the build: the shot feel never moves the 3D view (the bug that once put shots beside the crosshair), overlay animations touch only opacity and transform and all have a reduced-motion path, a trade always flashes on screen, and text a player reads uses typographic apostrophes. Breaking a guard turns it red (mutation-checked). |
+| `tests/guards.test.ts` | Playtest notes as checks that fail the build: the shot feel never moves the 3D view (the bug that once put shots beside the crosshair), overlay animations touch only opacity and transform and all have a reduced-motion path, a trade always flashes on screen, text a player reads uses typographic apostrophes, no font weight is asked for that is not shipped, the board's live panel can never restyle the LIVE dot, the replay fills its frame, and the score to beat is on every screen. The guards read the CSS from disk, after we found that a `?raw` CSS import is empty under Vitest. Breaking a guard turns it red (mutation-checked). |
 | `tests/spikes.test.ts` | The soak-only slow-frame log: matching each slow frame to the browser's evidence of its cause, and staying bounded. |
-| `e2e/play_e2e.py` | The real pages: every angle can be hit, a full run, initials, save, the QR read back with OpenCV and the card it opens, title, the board updating live, the replay of the player's best moment, a phone run by tapping, and the shot feel (every hit draws a marker on the crosshair; every trade flashes the screen edge). |
+| `e2e/play_e2e.py` | The real pages: every angle can be hit, a full run, initials, save, the QR read back with OpenCV and the card it opens, title, the board updating live, the replay of the player's best moment, a phone run by tapping, the shot feel (every hit draws a marker on the crosshair; every trade flashes the screen edge), and the score to beat from the staff panel to the title, the board and the result card. |
+| `e2e/shots.py` | A visual audit: every screen (title, stinger, scorebug, trade, result, saved) at 15 sizes from a 360 px phone to a TV, split screens included, plus the board at five sizes and on a TV turned portrait; it fails on anything wider than the screen or any button cut off, and the pictures are looked at before a release. |
 | `e2e/offline_e2e.py` | On a production build: one visit caches every page and asset; the game and board start with the network off; after a deploy a cached page never points at missing files; a browser still on the first cache recovers by itself. |
 | `e2e/soak.py` | The booth day: a bot plays 500 full runs in one page through the real score screen, idle save and title, logging memory, frame times and GPU objects after every reset. |
 

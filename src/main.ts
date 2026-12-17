@@ -1,13 +1,13 @@
 import "@fontsource/barlow-condensed/600.css";
 import "@fontsource/barlow-condensed/800.css";
-import "@fontsource/barlow-condensed/800-italic.css";
 import "@fontsource/jetbrains-mono/500.css";
 import "./style.css";
 import { World, ANCHORS } from "./game/world";
 import { Sfx } from "./game/audio";
 import { Session, summarize, type Peek, type Summary } from "./core/session";
 import { ALPHABET, NAME_LEN, cleanName, dayKey, rankOf, top, type Entry } from "./core/board";
-import { allEntries, announce, eventName, listen, saveEntry } from "./board/store";
+import { allEntries, announce, eventName, listen, saveEntry, toBeat } from "./board/store";
+import { beatLine, tierOf } from "./core/tobeat";
 import { mulberry32 } from "./core/rng";
 import { coachTip } from "./core/coach";
 import { cardLink, cardOf } from "./core/card";
@@ -60,6 +60,12 @@ const ui = {
   take: $("take"),
   qr: $("qr"),
   next: $<HTMLButtonElement>("next"),
+  tobeat: $("tobeat"),
+  tobeatName: $("tobeat-name"),
+  tobeatScore: $("tobeat-score"),
+  pcard: $("pcard"),
+  endTier: $("end-tier"),
+  endBeat: $("end-beat"),
 };
 
 /**
@@ -389,7 +395,7 @@ function drive(session: Session, now: number, quiet: boolean, bot?: Bot) {
         ui.stageName.textContent = `Stage ${p.stage.n} · ${p.stage.name}`;
         if (!quiet) sfx.stage();
       } else if (p.kind === "between") {
-        banner("Stage clear", `Next: ${p.next.name}`, "");
+        banner("Stage clear", `Next: ${p.next.name}`, "clear");
         world.setPeek(null);
       } else if (p.kind === "over") {
         world.setPeek(null);
@@ -479,20 +485,29 @@ function showEnd(s: Summary, entry: Entry) {
   typed = "";
   renderSlots();
   const pct = (v: number) => `${Math.round(v * 100)}%`;
+  // Three that teach on top, three that count below.
   const rows: [string, string, string][] = [
-    ["Reaction", s.medianReactionMs === null ? "–" : `${s.medianReactionMs} ms`, "median, from reveal to hit"],
-    ["Pre-aimed", pct(s.preAimRate), "of hits, crosshair already on the angle"],
+    ["Pre-aimed", pct(s.preAimRate), "crosshair already on the angle"],
+    ["Reaction", s.medianReactionMs === null ? "–" : `${s.medianReactionMs} ms`, "median, reveal to hit"],
     ["Headshots", pct(s.headRate), "of hits"],
     ["Trades", `${s.tradesWon}/${s.trades}`, "teammates avenged"],
     ["Accuracy", pct(s.accuracy), "of clicks"],
     ["Best streak", String(s.bestStreak), `of ${s.peeks} peeks`],
   ];
+  const tier = tierOf(s.score);
+  ui.pcard.dataset.tier = tier.name;
+  ui.endTier.textContent = tier.name;
+  const line = beatLine(s.score, toBeat());
+  ui.endBeat.hidden = !line;
+  ui.endBeat.classList.toggle("won", !!line?.beat);
+  ui.endBeat.textContent = line?.text ?? "";
   ui.skills.innerHTML = rows.map(([k, v, d]) => `<div><dt>${k}</dt><dd><b>${v}</b><span>${d}</span></dd></div>`).join("");
   ui.coach.textContent = coachTip(s);
   void allEntries().then((list) => {
     const rank = rankOf(list, entry);
     const today = list.filter((e) => e.day === entry.day).length + 1;
     ui.endRank.textContent = rank === 1 ? `Top score today` : `#${rank} of ${today} today`;
+    ui.endRank.hidden = false;
   });
 }
 
@@ -559,14 +574,21 @@ async function save(name: string) {
 
 async function renderToday() {
   const list = await allEntries();
-  const best = top(list, 5, dayKey(Date.now()));
+  const best = top(list, 3, dayKey(Date.now()));
   ui.todayList.innerHTML = best.length
     ? best.map((e, i) => `<li><span class="r">${i + 1}</span><span class="n">${e.name}</span><span class="s">${e.score.toLocaleString("en-US")}</span></li>`).join("")
-    : `<li class="empty">Be the first on the board.</li>`;
+    : `<li class="empty">No runs yet today.</li>`;
+  // The target: the one staff set (a pro, the house), else today's leader, else an open invitation.
+  const set = toBeat();
+  const lead = best[0];
+  const target = set ?? (lead ? { name: lead.name, score: lead.score } : null);
+  ui.tobeat.classList.toggle("empty", !target);
+  ui.tobeatName.textContent = target ? target.name : "Be the first";
+  ui.tobeatScore.textContent = target ? target.score.toLocaleString("en-US") : "";
 }
 listen((m) => {
   if (m.type === "event") showEvent();
-  else if (mode.kind === "title") void renderToday();
+  else if (mode.kind === "title" || m.type === "tobeat") void renderToday();
 });
 
 /** The event's name over the title, set from the board's staff panel. */

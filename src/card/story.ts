@@ -2,7 +2,7 @@ import type { Card } from "../core/card";
 
 /**
  * The card as a 1080 x 1920 story image, drawn on a canvas on the phone itself: nothing is uploaded.
- * Same sky, same pills as the page, sized for a story post.
+ * The page's player card on the same night-to-dusk sky, sized for a story post.
  */
 const W = 1080;
 const H = 1920;
@@ -10,13 +10,23 @@ const INK = "#f6f8fb";
 const MUTED = "#b9c6d6";
 const SUN = "#ffd166";
 const SKY = "#3fb8f0";
-const DARK = "#1b2434";
+const DARK = "#0d1420";
+const PLATE = "#0d1420";
+const PLATE2 = "#16213a";
+const LINE = "rgba(246, 248, 251, 0.14)";
+const TIER: Record<string, string> = { Rookie: "#8da2bd", Contender: "#3fb8f0", Pro: "#ffd166", Headliner: "#ff5a4e" };
 const DISPLAY = '"Barlow Condensed", "Arial Narrow", sans-serif';
 const MONO = '"JetBrains Mono", ui-monospace, monospace';
 
-function rounded(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+/** The broadcast plate: square, with the top-right corner cut. */
+function plate(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, cut: number) {
   g.beginPath();
-  g.roundRect(x, y, w, h, r);
+  g.moveTo(x, y);
+  g.lineTo(x + w - cut, y);
+  g.lineTo(x + w, y + cut);
+  g.lineTo(x + w, y + h);
+  g.lineTo(x, y + h);
+  g.closePath();
 }
 
 function wrap(g: CanvasRenderingContext2D, text: string, maxW: number): string[] {
@@ -33,9 +43,9 @@ function wrap(g: CanvasRenderingContext2D, text: string, maxW: number): string[]
   return lines;
 }
 
-export async function storyImage(c: Card, rank: string, tip: string): Promise<Blob> {
+export async function storyImage(c: Card, rank: string, tip: string, tier: string): Promise<Blob> {
   await Promise.all([
-    document.fonts.load(`italic 800 100px ${DISPLAY}`),
+    document.fonts.load(`800 100px ${DISPLAY}`),
     document.fonts.load(`600 40px ${DISPLAY}`),
     document.fonts.load(`500 40px ${MONO}`),
   ]);
@@ -44,121 +54,148 @@ export async function storyImage(c: Card, rank: string, tip: string): Promise<Bl
   cv.height = H;
   const g = cv.getContext("2d")!;
   const sky = g.createLinearGradient(0, 0, 0, H);
-  sky.addColorStop(0, "#2f62ad");
-  sky.addColorStop(0.4, "#5a86c4");
-  sky.addColorStop(0.66, "#8fb3db");
+  sky.addColorStop(0, "#13213a");
+  sky.addColorStop(0.46, "#2f62ad");
+  sky.addColorStop(0.78, "#8fb3db");
   sky.addColorStop(1, "#ffc896");
   g.fillStyle = sky;
   g.fillRect(0, 0, W, H);
+  const glow = g.createRadialGradient(150, 1620, 10, 150, 1620, 560);
+  glow.addColorStop(0, "rgba(255, 241, 201, 0.8)");
+  glow.addColorStop(1, "rgba(255, 241, 201, 0)");
+  g.fillStyle = glow;
+  g.fillRect(0, 1000, W, 920);
 
-  // the sun, low on the left, as in the game
-  const sun = g.createRadialGradient(150, 1500, 10, 150, 1500, 520);
-  sun.addColorStop(0, "rgba(255, 241, 201, 0.85)");
-  sun.addColorStop(1, "rgba(255, 241, 201, 0)");
-  g.fillStyle = sun;
-  g.fillRect(0, 900, W, 1020);
+  const px = 90, pw = W - 180, cx = W / 2;
+  const tierColor = TIER[tier] ?? TIER.Rookie;
+  g.textBaseline = "alphabetic";
 
-  const px = 90, py = 150, pw = W - 180;
-  const gy = py + 900, gap = 22, th = 160;
-  const ty = gy + 2 * th + gap + 40;
+  // Measure the card first, so bug, card and footer sit as one block in the middle of the story.
   g.font = `600 44px ${DISPLAY}`;
   const lines = wrap(g, tip, pw - 160).slice(0, 4);
-  const tipH = 90 + lines.length * 56;
-  // The panel ends just under the tip, however many lines it took.
-  const ph = ty + tipH + 50 - py;
-  rounded(g, px, py, pw, ph, 48);
-  g.fillStyle = "rgba(13, 27, 46, 0.9)";
+  const tipH = 96 + lines.length * 56;
+  const ph = 1040 + tipH + 56;
+  const top = Math.round(Math.max(90, (H - (210 + ph + 200)) / 2));
+  const py = top + 210;
+
+  // The bug, top left: HEADLINE | PLAYER CARD, and the day under it.
+  g.font = `800 44px ${DISPLAY}`;
+  g.letterSpacing = "3px";
+  const showW = g.measureText("HEADLINE").width + 60;
+  const kindW = g.measureText("PLAYER CARD").width + 60;
+  g.fillStyle = PLATE;
+  g.fillRect(px, top, showW, 84);
+  g.fillStyle = SKY;
+  plate(g, px + showW, top, kindW, 84, 26);
   g.fill();
-  g.textAlign = "center";
-  g.textBaseline = "alphabetic";
-  const cx = W / 2;
-
-  g.font = `italic 800 132px ${DISPLAY}`;
+  g.textAlign = "left";
   g.fillStyle = INK;
-  g.fillText("HEADLINE", cx, py + 170);
-  g.font = `600 40px ${DISPLAY}`;
-  g.fillStyle = MUTED;
+  g.fillText("HEADLINE", px + 30, top + 58);
+  g.fillStyle = DARK;
+  g.fillText("PLAYER CARD", px + showW + 30, top + 58);
+  g.letterSpacing = "0px";
   const day = new Date(`${c.day}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
-  const kicker = c.event ? `${c.event}  ·  ${day}` : `SKILL CARD  ·  ${day}`;
-  g.fillText(kicker.toUpperCase(), cx, py + 235, pw - 80);
+  const kicker = (c.event ? `${c.event} · ${day}` : day).toUpperCase();
+  g.font = `600 36px ${DISPLAY}`;
+  g.fillStyle = INK;
+  g.fillText(kicker, px, top + 150, pw);
 
+  // The card.
+  const ty = py + 1040;
+  plate(g, px, py, pw, ph, 64);
+  g.fillStyle = PLATE;
+  g.fill();
+  g.fillStyle = tierColor;
+  g.fillRect(px, py, pw - 64 + 18, 16);
+
+  // tier tag and rank
+  g.font = `800 54px ${DISPLAY}`;
+  g.letterSpacing = "2px";
+  const tt = tier.toUpperCase();
+  const tw = g.measureText(tt).width + 72;
+  g.fillRect(px, py + 16, tw, 92);
+  g.fillStyle = DARK;
+  g.fillText(tt, px + 36, py + 82);
+  g.letterSpacing = "0px";
+  g.textAlign = "right";
+  g.font = `600 36px ${DISPLAY}`;
+  g.fillStyle = MUTED;
+  g.fillText(rank.toUpperCase(), px + pw - 50, py + 78, pw - tw - 100);
+
+  g.textAlign = "center";
   g.font = `500 230px ${MONO}`;
   g.fillStyle = INK;
   g.letterSpacing = "28px";
-  g.fillText(c.name, cx + 14, py + 500);
+  g.fillText(c.name, cx + 14, py + 400);
   g.letterSpacing = "0px";
 
-  g.font = `italic 800 180px ${DISPLAY}`;
+  g.font = `500 150px ${MONO}`;
   g.fillStyle = SUN;
   const score = c.score.toLocaleString("en-US");
   const sw = g.measureText(score).width;
-  g.font = `italic 800 52px ${DISPLAY}`;
+  g.font = `600 46px ${DISPLAY}`;
   const lw = g.measureText("POINTS").width;
-  const sx = cx - (sw + 24 + lw) / 2;
+  const sx = cx - (sw + 28 + lw) / 2;
   g.textAlign = "left";
-  g.font = `italic 800 180px ${DISPLAY}`;
-  g.fillText(score, sx, py + 700);
-  g.font = `italic 800 52px ${DISPLAY}`;
+  g.font = `500 150px ${MONO}`;
+  g.fillText(score, sx, py + 600);
+  g.font = `600 46px ${DISPLAY}`;
   g.fillStyle = MUTED;
-  g.fillText("POINTS", sx + sw + 24, py + 700);
-  g.textAlign = "center";
-
-  // rank, on a slanted sun tag
-  g.font = `italic 800 50px ${DISPLAY}`;
-  const rt = rank.toUpperCase();
-  const rw = g.measureText(rt).width + 80;
-  const ry = py + 760;
-  g.beginPath();
-  g.moveTo(cx - rw / 2 + 22, ry);
-  g.lineTo(cx + rw / 2, ry);
-  g.lineTo(cx + rw / 2 - 22, ry + 76);
-  g.lineTo(cx - rw / 2, ry + 76);
-  g.closePath();
-  g.fillStyle = SUN;
-  g.fill();
-  g.fillStyle = DARK;
-  g.fillText(rt, cx, ry + 56);
+  g.fillText("POINTS", sx + sw + 28, py + 600);
 
   const stats: [string, string][] = [
-    ["REACTION", c.reactionMs === null ? "–" : `${c.reactionMs} ms`],
     ["PRE-AIMED", `${c.preAim}%`],
+    ["REACTION", c.reactionMs === null ? "–" : `${c.reactionMs} ms`],
     ["HEADSHOTS", `${c.head}%`],
     ["TRADES", `${c.tradesWon}/${c.trades}`],
     ["ACCURACY", `${c.accuracy}%`],
     ["BEST STREAK", String(c.streak)],
   ];
-  const gx = px + 50;
-  const tw = (pw - 100 - gap * 2) / 3;
+  const gx = px + 50, gw = pw - 100, gy = py + 680, rh = 165;
+  const cw = gw / 3;
+  g.strokeStyle = LINE;
+  g.lineWidth = 2;
+  g.beginPath();
+  g.moveTo(gx, gy); g.lineTo(gx + gw, gy);
+  g.moveTo(gx, gy + rh); g.lineTo(gx + gw, gy + rh);
+  for (const k of [1, 2]) { g.moveTo(gx + k * cw, gy); g.lineTo(gx + k * cw, gy + 2 * rh); }
+  g.stroke();
+  g.textAlign = "center";
   stats.forEach(([k, v], i) => {
-    const x = gx + (i % 3) * (tw + gap);
-    const y = gy + Math.floor(i / 3) * (th + gap);
-    rounded(g, x, y, tw, th, 24);
-    g.fillStyle = "rgba(255, 255, 255, 0.08)";
-    g.fill();
-    g.font = `600 34px ${DISPLAY}`;
+    const x = gx + (i % 3) * cw + cw / 2;
+    const y = gy + Math.floor(i / 3) * rh;
+    g.font = `600 32px ${DISPLAY}`;
     g.fillStyle = MUTED;
-    g.fillText(k, x + tw / 2, y + 58);
-    g.font = `500 60px ${MONO}`;
-    g.fillStyle = INK;
-    g.fillText(v, x + tw / 2, y + 128);
+    g.fillText(k, x, y + 58);
+    g.font = `500 ${i < 3 ? 60 : 50}px ${MONO}`;
+    g.fillStyle = i < 3 ? INK : MUTED;
+    g.fillText(v, x, y + 130, cw - 20);
   });
 
-  rounded(g, px + 50, ty, pw - 100, tipH, 24);
-  g.fillStyle = "rgba(63, 184, 240, 0.16)";
-  g.fill();
-  g.textAlign = "left";
-  g.font = `italic 800 34px ${DISPLAY}`;
+  g.fillStyle = PLATE2;
+  g.fillRect(px + 50, ty, pw - 100, tipH);
   g.fillStyle = SKY;
-  g.fillText("NEXT RUN", px + 80, ty + 58);
+  g.fillRect(px + 50, ty, 10, tipH);
+  g.textAlign = "left";
+  g.font = `800 34px ${DISPLAY}`;
+  g.letterSpacing = "3px";
+  g.fillText("ANALYST", px + 90, ty + 60);
+  g.letterSpacing = "0px";
   g.font = `600 44px ${DISPLAY}`;
   g.fillStyle = INK;
-  lines.forEach((l, i) => g.fillText(l, px + 80, ty + 116 + i * 56));
-  g.textAlign = "center";
+  lines.forEach((l, i) => g.fillText(l, px + 90, ty + 120 + i * 56));
 
-  // Under the panel, on the warm end of the sky: where to play.
-  g.font = `italic 800 46px ${DISPLAY}`;
-  g.fillStyle = DARK;
-  g.fillText("PLAY AT HEADLINE-BOOTH.VERCEL.APP", cx, Math.max(py + ph + 110, H - 90));
+  // Under the card, on the warm end of the sky: where to play.
+  const fy = py + ph + 140;
+  g.font = `800 46px ${DISPLAY}`;
+  g.letterSpacing = "2px";
+  const foot = "PLAY AT HEADLINE-BOOTH.VERCEL.APP";
+  const fw = g.measureText(foot).width + 60;
+  g.fillStyle = PLATE;
+  g.fillRect(cx - fw / 2, fy - 62, fw, 88);
+  g.textAlign = "center";
+  g.fillStyle = SUN;
+  g.fillText(foot, cx, fy);
 
   return new Promise((ok, fail) => cv.toBlob((b) => (b ? ok(b) : fail(new Error("no image"))), "image/png"));
 }

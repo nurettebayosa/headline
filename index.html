@@ -32,49 +32,61 @@
     <div id="demo-tag" hidden><span class="for-mouse">Demo run · click to play</span><span class="for-touch">Demo run · tap to play</span></div>
 
     <main id="title" class="screen">
-      <div class="title-stack">
-        <div class="title-top">
-          <p class="event-tag" id="event-tag" hidden></p>
-          <h1 class="wordmark">Headline</h1>
-          <p class="lede">Park your crosshair where the head will be. <span>Hit it before they hide.</span></p>
+      <header class="title-head">
+        <p class="bug"><span class="live">Live</span><span class="bug-event" id="event-tag" hidden></span><span class="bug-show">Headline</span></p>
+        <aside class="tobeat" id="tobeat" aria-labelledby="tobeat-h">
+          <h2 id="tobeat-h">To beat</h2>
+          <p class="tobeat-who"><b id="tobeat-name">Be the first</b><output id="tobeat-score"></output></p>
+          <div class="today" aria-labelledby="today-h">
+            <h3 id="today-h">Today’s best</h3>
+            <ol id="today-list"><li class="empty">No runs yet today.</li></ol>
+          </div>
+        </aside>
+      </header>
+      <section class="third" aria-labelledby="title-h">
+        <p class="third-kicker">Next up · you</p>
+        <h1 class="wordmark" id="title-h">Headline</h1>
+        <p class="lede">Park your crosshair where the head will be. <span>Hit it before they hide.</span></p>
+        <div class="third-cta">
+          <button id="play" class="btn play"><span class="for-mouse">Click to play</span><span class="for-touch">Tap to play</span></button>
+          <p class="third-len">90 seconds · 3 stages</p>
         </div>
-        <div class="title-cta">
-        <button id="play" class="btn play"><span class="for-mouse">Click to play</span><span class="for-touch">Tap to play</span></button>
-        <ul class="how">
-          <li><b class="for-mouse">Mouse</b><b class="for-touch">Tap</b><span class="for-mouse">The view turns with your mouse. Click to shoot.</span><span class="for-touch">Tap a head to shoot it.</span></li>
-          <li><b>Listen</b><span>Footsteps come from the side they will peek.</span></li>
-          <li><b>Trade</b><span>Teammate down? Hit the shooter fast.</span></li>
-        </ul>
-        <p class="rotate for-touch">Turn your phone sideways for a bigger view.</p>
-        </div>
-      </div>
-      <aside class="today" aria-labelledby="today-h">
-        <h2 id="today-h">Today’s best</h2>
-        <ol id="today-list"><li class="empty">Be the first on the board.</li></ol>
-      </aside>
+      </section>
+      <ol class="how">
+        <li><b>1</b><span class="for-mouse">Aim with the mouse. Click to shoot.</span><span class="for-touch">Tap a head to shoot it.</span></li>
+        <li><b>2</b><span>Footsteps tell you the side.</span></li>
+        <li><b>3</b><span>Teammate down? Hit the shooter.</span></li>
+      </ol>
+      <p class="rotate for-touch">Turn your phone sideways for a bigger view.</p>
     </main>
 
     <section id="end" class="screen" hidden aria-labelledby="end-h">
-      <div class="card end-card">
-        <p class="kicker" id="end-rank">Run complete</p>
-        <h2 id="end-h"><output id="end-score">0</output><span>points</span></h2>
-        <dl class="skills" id="skills"></dl>
-        <p class="coach" id="coach"></p>
-        <div class="initials" id="initials-wrap">
-          <p class="ask">Your initials for the board</p>
-          <div class="slots" id="slots" aria-live="polite"><span></span><span></span><span></span></div>
-          <div class="keys" id="keys" role="group" aria-label="Letters"></div>
-          <div class="keys-actions">
-            <button class="btn ghost" id="del">Delete</button>
-            <button class="btn" id="save" disabled>Save score</button>
+      <div class="end-wrap">
+        <article class="pcard" id="pcard">
+          <header class="pc-head">
+            <p class="pc-tier" id="end-tier">Rookie</p>
+            <p class="pc-rank" id="end-rank">Run complete</p>
+          </header>
+          <h2 id="end-h"><output id="end-score">0</output><span>points</span></h2>
+          <p class="pc-beat" id="end-beat" hidden></p>
+          <dl class="skills" id="skills"></dl>
+          <p class="coach"><b>Analyst</b><span id="coach"></span></p>
+        </article>
+        <div class="end-side">
+          <div class="initials" id="initials-wrap">
+            <p class="ask">Sign your card</p>
+            <div class="slots" id="slots" aria-live="polite"><span></span><span></span><span></span></div>
+            <div class="keys" id="keys" role="group" aria-label="Letters"></div>
+            <div class="keys-actions">
+              <button class="btn ghost" id="del">Delete</button>
+              <button class="btn" id="save" disabled>Save score</button>
+            </div>
           </div>
-        </div>
-        <div class="take" id="take" hidden>
-          <div class="qr for-mouse" id="qr" role="img" aria-label="QR code that opens your skill card on a phone"></div>
-          <div class="take-text">
+          <div class="take" id="take" hidden>
             <p class="after" id="after"></p>
-            <p class="take-how for-mouse"><b>Scan to keep your card.</b> Point your phone camera at the code. Nothing is uploaded.</p>
-            <a class="btn for-touch" id="card-link" target="_blank" rel="noopener">Open your skill card</a>
+            <div class="qr for-mouse" id="qr" role="img" aria-label="QR code that opens your player card on a phone"></div>
+            <p class="take-how for-mouse"><b>Scan to keep your card.</b> Nothing is uploaded: the card rides in the link.</p>
+            <a class="btn for-touch" id="card-link" target="_blank" rel="noopener">Open your player card</a>
             <button class="btn ghost" id="next" type="button">Next player</button>
           </div>
         </div>

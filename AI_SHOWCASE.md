@@ -78,7 +78,7 @@ byte-identical codes (checked at four link lengths) 13–16× faster: 38–102 m
 The soak after the fix ran against the live build: 500 of 500 runs, and no frame over 50 ms on any
 screen. The whole story, with the numbers from both soaks, is in [`docs/soak-spikes.md`](docs/soak-spikes.md).
 
-## Seven moments where the loop mattered
+## Eight moments where the loop mattered
 
 Each of these began as a claim that turned out to be wrong.
 
@@ -113,6 +113,13 @@ Each of these began as a claim that turned out to be wrong.
    opacity and transform, each with a reduced-motion path; a trade must flash. We broke a guard on
    purpose to confirm it turns red. The e2e run now also checks that every hit drew a marker, that the
    marker sits on the crosshair, and that trades flushed the edge, on the live site.
+8. **"The CSS guards pass."** During the v3 redesign (18 Dec) the agent added a guard against italic
+   type and checked it by eye against a file that still had one italic rule. The guard stayed green.
+   Under Vitest a `?raw` import of a `.css` file comes back as an empty string, so every CSS guard,
+   including the older "no `transition: all`" one, had been checking nothing since it was written. The
+   guards now read the CSS from disk, a new test fails if any file they read is shorter than 1,000
+   characters, and the first real run caught the leftover italic. A check that cannot fail is worse
+   than none, because it reads as proof.
 
 ## What we would tell another team
 

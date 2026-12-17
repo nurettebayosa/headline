@@ -39,7 +39,16 @@ with sync_playwright() as p:
     # Staff name the event on the board's panel; it reaches the title and the take-home card.
     board.keyboard.press("Control+Shift+S")
     board.fill("#event-input", "Fan Fest · Day <2>")
-    board.click("#event-form button"); board.wait_for_timeout(500); board.keyboard.press("Escape")
+    board.click("#event-form button"); board.wait_for_timeout(500)
+    # And a score to beat (a pro's, or the house's): a bad entry is refused with a reason, a good one is pinned.
+    board.fill("#tobeat-name-in", "!"); board.fill("#tobeat-score-in", "31,250")
+    board.click("#tobeat-form button[type=submit]"); board.wait_for_timeout(300)
+    check(board.locator("#tobeat-msg").inner_text().strip() != "" and board.locator("#tobeat-row").is_hidden(),
+          f"a bad score-to-beat is refused with a reason ({board.locator('#tobeat-msg').inner_text()!r})")
+    board.fill("#tobeat-name-in", "v1c"); board.click("#tobeat-form button[type=submit]"); board.wait_for_timeout(400)
+    board.keyboard.press("Escape")
+    tb = board.locator("#tobeat-row").inner_text().replace("\n", " ")
+    check(board.locator("#tobeat-row").is_visible() and "V1C" in tb and "31,250" in tb, f"the board pins the score to beat ({tb!r})")
     day_text = board.locator("#board-day").inner_text()
     check("fan fest · day 2" in day_text.lower(), f"the staff panel names the event on the board ({day_text!r})")
     game = ctx.new_page(); game.on("pageerror", lambda e: errors.append("game: " + str(e)))
@@ -47,6 +56,8 @@ with sync_playwright() as p:
     # sits in the centre, and a click still fires at the aim of the frame on screen.
     game.goto(URL + "/?nolock", wait_until="networkidle"); game.wait_for_timeout(1200)
     check(game.locator("#event-tag").inner_text().strip().lower() == "fan fest · day 2", "the title shows the event's name")
+    check(game.locator("#tobeat-name").inner_text().strip() == "V1C" and "31,250" in game.locator("#tobeat-score").inner_text(),
+          "the title shows the score to beat")
 
     # 1. every angle, opponent fully out (needs the dev build, where the world is exposed)
     if game.evaluate("() => !!window.__world"):
@@ -106,6 +117,11 @@ with sync_playwright() as p:
     check(bool(live_seen) and any(c.isdigit() for c in live_seen), f"the board showed the run live ({live_seen!r})")
     score = game.evaluate("() => window.__hta.score()")
     check(game.locator("#end-score").inner_text().replace(",", "").strip().startswith(str(score)[:3]), f"score screen shows {score}")
+    beat = game.locator("#end-beat").inner_text()
+    want = "You beat V1C by" if score > 31250 else "short of V1C"
+    check(want in beat, f"the result card measures the run against the score to beat ({beat!r})")
+    tier = game.locator("#end-tier").inner_text().strip().lower()
+    check(tier == ("headliner" if score >= 50000 else "pro" if score >= 20000 else "contender" if score >= 5000 else "rookie"), f"the result card names the tier ({tier!r})")
 
     # 3. initials and save
     for k in "QAE":

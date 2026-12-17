@@ -1,12 +1,12 @@
 import "@fontsource/barlow-condensed/600.css";
 import "@fontsource/barlow-condensed/800.css";
-import "@fontsource/barlow-condensed/800-italic.css";
 import "@fontsource/jetbrains-mono/500.css";
 import "../style.css";
 import "./card.css";
 import { decodeCard, summaryOf } from "../core/card";
 import { coachTip } from "../core/coach";
 import { storyImage } from "./story";
+import { tierOf } from "../core/tobeat";
 
 /** The phone side of the QR on the score screen: everything comes from the #fragment. */
 const $ = (id: string) => document.getElementById(id)!;
@@ -23,11 +23,17 @@ if (!card) {
   $("c-day").setAttribute("datetime", card.day);
   $("c-name").textContent = card.name;
   $("c-score").textContent = fmt(card.score);
+  const tier = tierOf(card.score);
+  $("c-card").dataset.tier = tier.name;
+  $("c-tier").textContent = tier.name;
+  $("c-next").textContent = tier.next
+    ? `${fmt(tier.next.min - card.score)} to ${tier.next.name}`
+    : "Top tier. Nothing above this but the pros.";
   const of = card.players === 1 ? "the first player that day" : `${card.players} players that day`;
   $("c-rank").textContent = card.rank === 1 ? `Top score · ${of}` : `#${card.rank} of ${of}`;
   const rows: [string, string][] = [
-    ["Reaction", card.reactionMs === null ? "–" : `${card.reactionMs} ms`],
     ["Pre-aimed", `${card.preAim}%`],
+    ["Reaction", card.reactionMs === null ? "–" : `${card.reactionMs} ms`],
     ["Headshots", `${card.head}%`],
     ["Trades", `${card.tradesWon}/${card.trades}`],
     ["Accuracy", `${card.accuracy}%`],
@@ -50,7 +56,7 @@ if (!card) {
   save.addEventListener("click", async () => {
     save.disabled = true;
     try {
-      const blob = await storyImage(card, $("c-rank").textContent ?? "", $("c-tip").textContent ?? "");
+      const blob = await storyImage(card, $("c-rank").textContent ?? "", $("c-tip").textContent ?? "", tier.name);
       const file = new File([blob], `headline-${card.name}-${card.day}.png`, { type: "image/png" });
       // Phones: the share sheet saves to photos or posts straight to a story. Elsewhere: a download.
       if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });

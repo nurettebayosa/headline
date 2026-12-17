@@ -1,11 +1,11 @@
 import "@fontsource/barlow-condensed/600.css";
 import "@fontsource/barlow-condensed/800.css";
-import "@fontsource/barlow-condensed/800-italic.css";
 import "@fontsource/jetbrains-mono/500.css";
 import "../style.css";
 import "./board.css";
 import { dayKey, top, toCsv, type Entry } from "../core/board";
-import { allEntries, clearDay, eventName, listen, removeEntry, setEventName } from "./store";
+import { allEntries, clearDay, eventName, listen, removeEntry, setEventName, setToBeat, toBeat } from "./store";
+import { cleanToBeat } from "../core/tobeat";
 import { cleanEvent } from "../core/event";
 import { registerOffline } from "../sw-register";
 import { isClip, type Clip } from "../core/highlight";
@@ -33,17 +33,31 @@ async function refresh() {
   const ev = eventName();
   $("board-day").textContent = ev ? `${ev} · ${date}` : date;
   const best = top(entries, 10, day);
-  list.innerHTML = best.length
-    ? best
-        .map(
-          (e, i) =>
-            `<li class="${e.id === lastSavedId ? "new" : ""}"><span class="r">${i + 1}</span><span class="n">${esc(e.name)}</span>` +
-            `<span class="m">${e.medianReactionMs ?? "–"} ms · ${Math.round(e.preAimRate * 100)}% pre-aimed</span><span class="s">${fmt(e.score)}</span>` +
-            // Gap to the leader, the way a timing tower reads: the chase is the story, not the raw total.
-            `<span class="g">${i === 0 ? "Leader" : `−${fmt(best[0].score - e.score)}`}</span></li>`,
-        )
-        .join("")
-    : `<li class="empty">No scores yet today. Be the first.</li>`;
+  const target = toBeat();
+  // Always ten rows: the slots not yet taken say so, so the tower never sits half empty.
+  const rows = best.map(
+    (e, i) =>
+      `<li class="${e.id === lastSavedId ? "new" : ""}${target && e.score > target.score ? " beat" : ""}"><span class="r">${i + 1}</span><span class="n">${esc(e.name)}</span>` +
+      `<span class="m">${e.medianReactionMs ?? "–"} ms · ${Math.round(e.preAimRate * 100)}% pre-aimed</span><span class="s">${fmt(e.score)}</span>` +
+      // Gap to the leader, the way a timing tower reads: the chase is the story, not the raw total.
+      `<span class="g">${i === 0 ? "Leader" : `−${fmt(best[0].score - e.score)}`}</span></li>`,
+  );
+  for (let i = best.length; i < 10; i++) rows.push(`<li class="open"><span class="r">${i + 1}</span><span class="n">---</span><span class="m">${i === 0 ? "First run of the day takes it" : "Open"}</span></li>`);
+  list.innerHTML = rows.join("");
+  $("tobeat-row").hidden = !target;
+  $("tb-name").textContent = target?.name ?? "";
+  $("tb-score").textContent = target ? fmt(target.score) : "";
+  const beaten = target ? best.filter((e) => e.score > target.score).length : 0;
+  // The ticker: what a passer-by needs, in one line that keeps moving.
+  const bits = [
+    target ? `Beat ${esc(target.name)}: ${fmt(target.score)}` : best[0] ? `Beat ${esc(best[0].name)}: ${fmt(best[0].score)}` : "Be the first on the board",
+    "90 seconds",
+    "Hold the angle · hit the head · trade your teammate",
+    target ? `${beaten} ${beaten === 1 ? "player has" : "players have"} beaten ${esc(target.name)} today` : `${best.length} ${best.length === 1 ? "player" : "players"} on the board today`,
+    "Scan your card home: nothing is uploaded",
+  ];
+  const line = bits.map((b) => `<span>${b}</span>`).join("");
+  $("ticker").innerHTML = line + line;
   const ever = top(entries, 1)[0];
   $("alltime").innerHTML = ever ? `<b>${esc(ever.name)}</b> ${fmt(ever.score)}` : "–";
   const latest = [...entries].sort((a, b) => b.at - a.at)[0];
@@ -87,7 +101,7 @@ listen((m) => {
     $("live").classList.remove("idle");
     $("live-score").innerHTML = `<b>${fmt(m.score)}</b>`;
     $("live-meta").textContent = m.stage ? `Stage ${m.stage} of 3 · streak ${m.streak}` : "Get ready";
-  } else if (m.type === "event") {
+  } else if (m.type === "event" || m.type === "tobeat") {
     void refresh();
   } else if (m.type === "highlight") {
     if (isClip(m.clip)) showClip(m.clip);
@@ -118,6 +132,7 @@ window.addEventListener("keydown", (ev) => {
       // Filled now, not on "toggle": that event is queued, and when it ran late it overwrote
       // what staff had already typed, so the event name was saved empty.
       eventInput.value = eventName();
+      fillToBeat();
       staff.showModal();
     }
   }
@@ -129,6 +144,30 @@ $("event-form").addEventListener("submit", (ev) => {
   const name = cleanEvent(eventInput.value);
   eventInput.value = name;
   setEventName(name);
+  void refresh();
+});
+const tbName = $("tobeat-name-in") as HTMLInputElement;
+const tbScore = $("tobeat-score-in") as HTMLInputElement;
+function fillToBeat() {
+  const t = toBeat();
+  tbName.value = t?.name ?? "";
+  tbScore.value = t ? String(t.score) : "";
+  $("tobeat-msg").textContent = t ? `Live on every screen: ${t.name}, ${fmt(t.score)}.` : "Not set: the title shows today's leader.";
+}
+$("tobeat-form").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const t = cleanToBeat({ name: tbName.value, score: tbScore.value });
+  if (!t) {
+    $("tobeat-msg").textContent = "Needs a name of 2 to 12 letters and a score from 1 to 200,000.";
+    return;
+  }
+  setToBeat(t);
+  fillToBeat();
+  void refresh();
+});
+$("tobeat-clear").addEventListener("click", () => {
+  setToBeat(null);
+  fillToBeat();
   void refresh();
 });
 $("staff-list").addEventListener("click", (ev) => {

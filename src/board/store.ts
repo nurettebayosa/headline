@@ -5,6 +5,7 @@
  */
 import type { Entry } from "../core/board";
 import type { Clip } from "../core/highlight";
+import { cleanToBeat, type ToBeat } from "../core/tobeat";
 
 const DB = "headline";
 const STORE = "entries";
@@ -19,7 +20,9 @@ export type BoardMessage =
   /** The best moment of the run just saved, for the big screen to replay. */
   | { type: "highlight"; clip: Clip }
   /** Staff renamed the event: every screen shows the new name at once. */
-  | { type: "event"; name: string };
+  | { type: "event"; name: string }
+  /** Staff set or cleared the score to beat. */
+  | { type: "tobeat"; target: ToBeat | null };
 
 let dbp: Promise<IDBDatabase> | null = null;
 
@@ -98,4 +101,27 @@ export function setEventName(name: string) {
     /* storage blocked: the name still goes out live below */
   }
   channel?.postMessage({ type: "event", name } satisfies BoardMessage);
+}
+
+const TOBEAT_KEY = "headline-tobeat";
+
+/** The score to beat set on the staff panel, or null. Anything stored that is not clean is ignored. */
+export function toBeat(): ToBeat | null {
+  try {
+    const raw = localStorage.getItem(TOBEAT_KEY);
+    return raw ? cleanToBeat(JSON.parse(raw)) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setToBeat(target: ToBeat | null) {
+  const t = target ? cleanToBeat(target) : null;
+  try {
+    if (t) localStorage.setItem(TOBEAT_KEY, JSON.stringify(t));
+    else localStorage.removeItem(TOBEAT_KEY);
+  } catch {
+    /* storage blocked: it still goes out live below */
+  }
+  channel?.postMessage({ type: "tobeat", target: t } satisfies BoardMessage);
 }

@@ -4,32 +4,35 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#2f62ad" />
+    <meta name="description" content="The second screen for Headline: today’s top ten, the score to beat, and an instant replay of the best moment." />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <title>Headline · Leaderboard</title>
   </head>
   <body class="board">
+    <header class="board-top">
+      <p class="bug"><span class="live">Live</span><span class="bug-show">Headline</span></p>
+      <p class="board-day" id="board-day"></p>
+      <div class="live idle" id="live" aria-live="polite">
+        <span class="live-tag">On the range</span>
+        <p id="live-score">Waiting for the next player</p>
+        <p id="live-meta"></p>
+      </div>
+    </header>
     <main class="board-main">
       <section class="tower" aria-labelledby="top-h">
-        <header class="tower-head">
-          <h1 class="wordmark">Headline</h1>
-          <p id="board-day"></p>
-        </header>
         <h2 id="top-h">Today’s top 10</h2>
+        <p class="tobeat-row" id="tobeat-row" hidden><span class="t">To beat</span><span class="n" id="tb-name"></span><span class="s" id="tb-score"></span></p>
         <ol id="board-list"></ol>
         <p class="alltime-row"><span>Best this event</span><output id="alltime">–</output></p>
       </section>
       <section class="stage">
-        <div class="live idle" id="live" aria-live="polite">
-          <span class="live-tag">On the range</span>
-          <p id="live-score">Waiting for the next player</p>
-          <p id="live-meta"></p>
-        </div>
         <section class="replay" id="replay" hidden aria-labelledby="replay-h">
           <div class="replay-view" id="replay-view">
             <canvas id="replay-canvas" aria-label="Replay of the latest player’s best shot"></canvas>
             <div class="replay-cross" id="replay-cross" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
             <p class="replay-slow" aria-hidden="true">Slow motion</p>
+            <p class="replay-tag" aria-hidden="true">Instant replay</p>
           </div>
           <div class="replay-bar">
             <h2 id="replay-h"><span>Best moment</span><b id="replay-name"></b></h2>
@@ -38,15 +41,20 @@
         </section>
         <div class="idle-hero" aria-hidden="true"><p>Hold the angle.<br />Hit the head.<br /><span>Trade your teammate.</span></p></div>
         <p class="latest-row"><span>Latest</span><output id="latest">–</output></p>
-        <p class="board-cta">Step up <span>·</span> 90 seconds <span>·</span> Beat the board</p>
       </section>
     </main>
+    <div class="ticker" aria-hidden="true"><p class="ticker-lead">Step up</p><div class="ticker-window"><p class="ticker-track" id="ticker"></p></div></div>
     <dialog id="staff" aria-labelledby="staff-h">
       <h2 id="staff-h">Staff panel</h2>
       <p class="staff-note">Ctrl + Shift + S toggles this panel. Changes show on every screen at once.</p>
       <form class="staff-event" id="event-form">
         <label for="event-input">Event name, shown on the board, the title and the take-home card</label>
         <div><input id="event-input" maxlength="28" autocomplete="off" placeholder="e.g. Fan Fest · Day 2" /><button class="btn" type="submit">Set</button></div>
+      </form>
+      <form class="staff-event" id="tobeat-form">
+        <label for="tobeat-name-in">Score to beat: a pro who played the booth, or the house. Shown on the title, the board and every result.</label>
+        <div><input id="tobeat-name-in" maxlength="12" autocomplete="off" placeholder="Name, e.g. V1C" /><input id="tobeat-score-in" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="Score" /><button class="btn" type="submit">Set</button><button class="btn ghost" type="button" id="tobeat-clear">Clear</button></div>
+        <p class="staff-msg" id="tobeat-msg" role="status"></p>
       </form>
       <div class="staff-actions">
         <button class="btn" id="csv">Export CSV</button>

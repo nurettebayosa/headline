@@ -17,7 +17,11 @@ export class Replay {
   private last = 0;
   private peek: Peek | null = null;
   private readonly base = 1_000_000;
-  /** The picture inside the host: the player's own aspect, centred, so the recorded path still lines up. */
+  /**
+   * The picture inside the host: the player's own aspect, scaled to cover the host and centred, like a
+   * broadcast crops a feed. No letterbox bars; the recorded path is drawn in the same box, so it still
+   * lines up, and the push-in keeps the action near the centre where the crop never reaches.
+   */
   private box = { x: 0, y: 0, w: 0, h: 0 };
 
   constructor(
@@ -45,7 +49,7 @@ export class Replay {
     const r = this.host.getBoundingClientRect();
     if (!(r.width > 0 && r.height > 0)) return;
     const aspect = this.clip?.aspect ?? 16 / 9;
-    const w = Math.min(r.width, r.height * aspect);
+    const w = Math.max(r.width, r.height * aspect);
     const h = w / aspect;
     this.box = { x: (r.width - w) / 2, y: (r.height - h) / 2, w, h };
     Object.assign(this.canvas.style, { position: "absolute", left: `${this.box.x}px`, top: `${this.box.y}px`, width: `${w}px`, height: `${h}px` });
