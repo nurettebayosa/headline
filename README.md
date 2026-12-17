@@ -115,6 +115,10 @@ Every frame over 50 ms, on any screen, is logged with its cause ([`docs/soak-spi
 The summary, including the heap floor for each block of 50 runs, is in [`docs/soak-summary.json`](docs/soak-summary.json). To reproduce them, run
 `URL=<site> python e2e/soak.py 500 20`, then `python e2e/soak_chart.py`.
 
+After the shot-feel update (18 Dec 2026) a 100-run soak on the live build gave the same picture: 0 page errors,
+0 frames over 50 ms (worst 43.4 ms), heap 5.5–5.8 MB, the same 92 geometries, 9 textures and 11 programs in every run
+([`docs/soak-summary-2026-12-18.json`](docs/soak-summary-2026-12-18.json)).
+
 ## Why these rules
 
 The drill is built around what separates good players from fast ones. Raw reaction time is hard
