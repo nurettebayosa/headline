@@ -76,7 +76,7 @@ becomes an "Open your skill card" button.
 
 ## Proof it holds up
 
-`npm test` runs nine suites (67 tests); the browser checks run against a real GPU through ANGLE.
+`npm test` runs nine suites (68 tests); the browser checks run against a real GPU through ANGLE.
 
 | Check | What it proves |
 |---|---|
@@ -86,7 +86,7 @@ becomes an "Open your skill card" button.
 | `tests/highlight.test.ts` | The best moment is picked in the right order, cut and timed correctly, scrubbing out of order gives the same frame every time, and junk from storage is rejected. |
 | `tests/coach.test.ts` | The coaching line picks the habit a coach would fix first and is never empty. |
 | `tests/board.test.ts`, `tests/card.test.ts` | Daily ranking, the name filter, the playtest CSV, the take-home card link (round trip, size, rejects), and the QR encoder (version, format word). |
-| `tests/guards.test.ts` | Playtest notes as checks that fail the build: the shot feel never moves the 3D view (the bug that once put shots beside the crosshair), overlay animations touch only opacity and transform and all have a reduced-motion path, and a trade always flashes on screen. Breaking a guard turns it red (mutation-checked). |
+| `tests/guards.test.ts` | Playtest notes as checks that fail the build: the shot feel never moves the 3D view (the bug that once put shots beside the crosshair), overlay animations touch only opacity and transform and all have a reduced-motion path, a trade always flashes on screen, and text a player reads uses typographic apostrophes. Breaking a guard turns it red (mutation-checked). |
 | `tests/spikes.test.ts` | The soak-only slow-frame log: matching each slow frame to the browser's evidence of its cause, and staying bounded. |
 | `e2e/play_e2e.py` | The real pages: every angle can be hit, a full run, initials, save, the QR read back with OpenCV and the card it opens, title, the board updating live, the replay of the player's best moment, a phone run by tapping, and the shot feel (every hit draws a marker on the crosshair; every trade flashes the screen edge). |
 | `e2e/offline_e2e.py` | On a production build: one visit caches every page and asset; the game and board start with the network off; after a deploy a cached page never points at missing files; a browser still on the first cache recovers by itself. |
