@@ -1,0 +1,55 @@
+{
+ "date": "2026-12-18",
+ "build": "cdc5a8f (v3)",
+ "site": "https://headline-booth.vercel.app",
+ "summary": {
+  "runs": 60,
+  "speed": 20,
+  "gpu": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "minutes": 7.5,
+  "heapMB_first10pct": 5.8,
+  "heapMB_last10pct": 6.1,
+  "heapMB_max": 6.2,
+  "frameP95_median": 17.8,
+  "frameP99_median": 18.4,
+  "frameWorst_max": 37.7,
+  "resetMs_median": 0.5,
+  "resetMs_max": 0.9,
+  "geometries": [
+   124
+  ],
+  "textures": [
+   9
+  ],
+  "programs": [
+   11
+  ],
+  "sceneObjects": [
+   186
+  ],
+  "boardHeapMB": [
+   4.8,
+   5.4,
+   5.4,
+   5.4
+  ],
+  "boardReplayShown": true,
+  "pageErrors": []
+ },
+ "spikes": {
+  "thresholdMs": 50,
+  "count": 2,
+  "runsWithSpikes": 1,
+  "byMode": {
+   "end": 2
+  },
+  "byPhase": {
+   "score screen": 1,
+   "saved": 1
+  },
+  "withLoaf": 2,
+  "withTimerGap": 0,
+  "withBoardStall": 1,
+  "programsChanged": 0
+ }
+}

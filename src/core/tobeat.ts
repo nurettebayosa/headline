@@ -4,7 +4,7 @@
  * game drew a crowd because fans could take on the pros; this is that moment, with no network.
  */
 export interface ToBeat {
-  /** Who set it, as shown: "V1C", "THE HOUSE". Letters, digits and spaces, 2 to 12 characters. */
+  /** Who set it, as shown: a pro's tag, "HOUSE". Letters, digits and spaces, 2 to 12 characters. */
   name: string;
   score: number;
 }
