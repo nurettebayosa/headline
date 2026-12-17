@@ -78,7 +78,7 @@ byte-identical codes (checked at four link lengths) 13–16× faster: 38–102 m
 The soak after the fix ran against the live build: 500 of 500 runs, and no frame over 50 ms on any
 screen. The whole story, with the numbers from both soaks, is in [`docs/soak-spikes.md`](docs/soak-spikes.md).
 
-## Six moments where the loop mattered
+## Seven moments where the loop mattered
 
 Each of these began as a claim that turned out to be wrong.
 
@@ -105,6 +105,14 @@ Each of these began as a claim that turned out to be wrong.
    teammate dropped. The fix was a red shot line from the shooter's head to the teammate, drawn over
    cover. The banner now says what to do: "Teammate down. Hit the shooter." Only a human could have
    found this one.
+7. **"The fix is in, so it stays fixed."** After launch week we added shot feel: a hit marker, a
+   crosshair kick, a red flash at the screen edge on a trade. That touches exactly the code where two
+   earlier bugs lived (shots landing beside the crosshair; the unreadable trade). A note in a prompt
+   would not stop the next agent from undoing either fix, so each became a check in
+   `tests/guards.test.ts`. The shot feel may not move the 3D view; overlay animations may touch only
+   opacity and transform, each with a reduced-motion path; a trade must flash. We broke a guard on
+   purpose to confirm it turns red. The e2e run now also checks that every hit drew a marker, that the
+   marker sits on the crosshair, and that trades flushed the edge, on the live site.
 
 ## What we would tell another team
 
@@ -117,6 +125,8 @@ Each of these began as a claim that turned out to be wrong.
 - Keep the human on taste and on the real device. Two of the bugs above, the bare offline page and the
   unreadable trade, were found by a person looking.
 - Fix the measurement only when you can show the measurement was wrong. Otherwise fix the code.
+- Turn every correction into a check that fails the build, not another line in the prompt. Prompts are
+  read once; a red test is read every time.
 
 ## Limits, stated plainly
 

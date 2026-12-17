@@ -25,7 +25,9 @@ grey, ink outlines, and only the figures in full colour so a head always reads a
 
 Scoring rewards the habit, not just the click: head over body, a bonus when your crosshair was
 already on the angle at the reveal (**pre-aimed**), a bonus for a trade, speed inside the window,
-and a streak multiplier up to x4. The score screen turns that into a skill card: median reaction,
+and a streak multiplier up to x4. Every shot kicks the crosshair open; a hit draws a marker on it (yellow for a head), and when a
+teammate goes down the screen edge flushes red. All of it lives in the overlay: the 3D view never moves
+at the moment of a shot. The score screen turns that into a skill card: median reaction,
 pre-aim rate, headshot rate, trades won, accuracy, best streak.
 
 ## The big-screen moment
@@ -74,18 +76,19 @@ becomes an "Open your skill card" button.
 
 ## Proof it holds up
 
-`npm test` runs eight suites (61 tests); the browser checks run against a real GPU through ANGLE.
+`npm test` runs nine suites (67 tests); the browser checks run against a real GPU through ANGLE.
 
 | Check | What it proves |
 |---|---|
 | `tests/session.test.ts` | Timing of the run, determinism per seed, scoring, streaks, a frozen tab. |
 | `tests/site.test.ts` | Every angle is fair: the head is in plain view when out, hidden behind cover when in, and the opponent stands on something and inside nothing. |
 | `tests/soak.test.ts` | 500 runs back to back by five kinds of player, from idle to perfect: every run ends on time, every number on the scorecard is real, better play always scores higher. |
-| `tests/highlight.test.ts` | The best moment is picked in the right order, cut and timed correctly, and junk from storage is rejected. |
+| `tests/highlight.test.ts` | The best moment is picked in the right order, cut and timed correctly, scrubbing out of order gives the same frame every time, and junk from storage is rejected. |
 | `tests/coach.test.ts` | The coaching line picks the habit a coach would fix first and is never empty. |
 | `tests/board.test.ts`, `tests/card.test.ts` | Daily ranking, the name filter, the playtest CSV, the take-home card link (round trip, size, rejects), and the QR encoder (version, format word). |
+| `tests/guards.test.ts` | Playtest notes as checks that fail the build: the shot feel never moves the 3D view (the bug that once put shots beside the crosshair), overlay animations touch only opacity and transform and all have a reduced-motion path, and a trade always flashes on screen. Breaking a guard turns it red (mutation-checked). |
 | `tests/spikes.test.ts` | The soak-only slow-frame log: matching each slow frame to the browser's evidence of its cause, and staying bounded. |
-| `e2e/play_e2e.py` | The real pages: every angle can be hit, a full run, initials, save, the QR read back with OpenCV and the card it opens, title, the board updating live, the replay of the player's best moment, and a phone run by tapping. |
+| `e2e/play_e2e.py` | The real pages: every angle can be hit, a full run, initials, save, the QR read back with OpenCV and the card it opens, title, the board updating live, the replay of the player's best moment, a phone run by tapping, and the shot feel (every hit draws a marker on the crosshair; every trade flashes the screen edge). |
 | `e2e/offline_e2e.py` | On a production build: one visit caches every page and asset; the game and board start with the network off; after a deploy a cached page never points at missing files; a browser still on the first cache recovers by itself. |
 | `e2e/soak.py` | The booth day: a bot plays 500 full runs in one page through the real score screen, idle save and title, logging memory, frame times and GPU objects after every reset. |
 
@@ -125,6 +128,9 @@ opponent inside its own cover, where no click could land; the site is now plain 
 (`src/game/site.ts`) checked by `tests/site.test.ts`. On a slow PC the hit test used the last
 frame drawn, so a head that had just appeared could not be hit; picking now poses the opponent
 for the exact moment of the click.
+
+Playtest notes become checks, not reminders. "Shots land beside the crosshair" (15 Dec) and "the trade
+is unclear" (16 Dec) each have a guard in `tests/guards.test.ts` that fails the build if the fix is undone.
 
 ## Run it
 
