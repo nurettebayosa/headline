@@ -95,7 +95,7 @@ becomes an "Open your player card" button.
 
 ## Proof it holds up
 
-`npm test` runs ten suites (78 tests); the browser checks run against a real GPU through ANGLE.
+`npm test` runs ten suites (79 tests); the browser checks run against a real GPU through ANGLE. axe finds 0 issues on every page at desktop and phone size, and Lighthouse on the live site gives accessibility, best practices and SEO 100 (18 Dec 2026).
 
 | Check | What it proves |
 |---|---|
