@@ -21,7 +21,7 @@ coral only for the opponent and for LIVE.
 
 **Play:** https://headline-booth.vercel.app · **Board:** https://headline-booth.vercel.app/board (open it in the same browser, ideally on a second screen)
 
-**Demo video (1:44):** https://youtu.be/XH3peNoQAT0
+**Demo video (1:59):** https://youtu.be/hT3MTGGZrtY
 
 ## How a run goes
 
@@ -43,8 +43,8 @@ pre-aim rate, headshot rate, trades won, accuracy, best streak, under a tier
 
 The previous edition's winning booth game let visitors go up against Cloud9 pros, and many played
 again. Headline makes that a setting: on the board's staff panel, staff enter a name and a
-score (a pro who stopped by, or the house). From then on the title shows **To beat V1C 31,250**, the
-result card says "You beat V1C by 7,600." or "12,400 short of V1C.", the board pins the target above
+score (a pro who stopped by, or the house). From then on the title shows **To beat HOUSE 31,250**, the
+result card says "You beat HOUSE by 7,600." or "12,400 short of HOUSE.", the board pins the target above
 today's top ten and marks every row that beat it, and the ticker counts how many players have.
 With no target set, today's leader is the one to beat. The name is cleaned the same way as initials
 (letters and digits, 2 to 12), so nothing odd reaches the big screen.
@@ -139,6 +139,12 @@ The summary, including the heap floor for each block of 50 runs, is in [`docs/so
 After the shot-feel update (18 Dec 2026) a 100-run soak on the live build gave the same picture: 0 page errors,
 0 frames over 50 ms (worst 43.4 ms), heap 5.5–5.8 MB, the same 92 geometries, 9 textures and 11 programs in every run
 ([`docs/soak-summary-2026-12-18.json`](docs/soak-summary-2026-12-18.json)).
+
+After the v3 redesign (18 Dec 2026), 60 runs on the live build: 0 page errors, heap 5.8–6.2 MB, the same 124 geometries
+(the new soldiers), 9 textures and 11 programs in every run, worst frame during play 37.7 ms. Two frames went over
+50 ms, both on the first score screen of the page's life while the board took its first save; none during play.
+The first v3 soak had caught a shader compiling mid-run the first time a figure appeared, so the world now compiles
+every shader at load ([`docs/soak-summary-2026-12-18-v3.json`](docs/soak-summary-2026-12-18-v3.json)).
 
 ## Why these rules
 
