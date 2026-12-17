@@ -90,6 +90,11 @@ describe("guards", () => {
     expect(replaySrc).toMatch(/Math\.max\(r\.width, r\.height \* aspect\)/);
   });
 
+  it("every page passes axe's landmark and heading checks: the 3D view sits in a region, each page has one h1 (18 Dec axe audit)", () => {
+    expect(indexHtml).toMatch(/<div role="region" aria-label="[^"]+">\s*<canvas id="view"/);
+    for (const [name, html] of [["index", indexHtml], ["board", boardHtml]] as const) expect(html.match(/<h1\b/g)?.length, name).toBe(1);
+  });
+
   it("the score to beat appears on the title, the result card and the board", () => {
     for (const id of ["tobeat-name", "tobeat-score", "end-beat", "end-tier"]) expect(indexHtml, id).toContain(`id="${id}"`);
     for (const id of ["tobeat-row", "tobeat-form", "tobeat-clear", "tobeat-msg"]) expect(boardHtml, id).toContain(`id="${id}"`);
