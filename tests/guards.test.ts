@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import mainSrc from "../src/main.ts?raw";
 import cssSrc from "../src/style.css?raw";
+import indexHtml from "../index.html?raw";
+import boardHtml from "../board.html?raw";
+import cardHtml from "../card.html?raw";
+import coachSrc from "../src/core/coach.ts?raw";
 
 // Playtest notes and agent mistakes, turned into checks that fail the build instead of lines in a prompt.
 const main = mainSrc.replace(/\r\n/g, "\n");
@@ -39,6 +43,18 @@ describe("guards", () => {
 
   it("every overlay animation has a reduced-motion path", () => {
     for (const fn of ["shotFeel", "tradeFeel"]) expect(body(fn), fn).toMatch(/calm\.matches/);
+  });
+
+  it("text a player reads uses typographic apostrophes and quotes (house rule: cek_petik), never straight ones", () => {
+    const visible = (html: string) =>
+      html
+        .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, "")
+        .replace(/<[^>]*?(?:aria-label|alt|title|content)="([^"]*)"[^>]*>/g, " $1 ")
+        .replace(/<[^>]+>/g, " ");
+    for (const [name, html] of [["index", indexHtml], ["board", boardHtml], ["card", cardHtml]] as const) {
+      expect(visible(html), name).not.toMatch(/[A-Za-z]'[A-Za-z]|"[A-Za-z]/);
+    }
+    for (const line of coachSrc.match(/return "[^"]*"/g) ?? []) expect(line).not.toMatch(/[A-Za-z]'[A-Za-z]/);
   });
 
   it("a trade always says so on screen and on the screen edge (16 Dec playtest: 'trade is unclear')", () => {

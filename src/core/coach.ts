@@ -13,6 +13,6 @@ export function coachTip(s: Summary): string {
   }
   if (s.trades > 0 && s.tradesWon / s.trades < 0.5) return "When a teammate goes down, the shooter is exposed for a moment. Look where the tag came from and trade.";
   if (s.headRate < 0.6) return "Aim a little higher. Heads score double, and the rings sit at head height.";
-  if (s.peeks > 0 && s.hits / s.peeks < 0.6) return "Listen for footsteps. They come from the side they're about to peek.";
+  if (s.peeks > 0 && s.hits / s.peeks < 0.6) return "Listen for footsteps. They come from the side they’re about to peek.";
   return "Clean run. Next step: hold the far angles too. Stage 3 rewards remembering all six.";
 }
