@@ -52,6 +52,18 @@ describe("highlight", () => {
     expect(aimAt(c, 999)).toEqual({ x: 1, y: 0.5 });
   });
 
+  it("is driven by time, not timers: scrubbing out of order gives the same frame every time", () => {
+    // From the motion-design rule "jump to t = 3.2 s, back to 0.4 s; both frames must match every time".
+    const path: [number, number, number][] = [];
+    for (let i = 0; i <= 60; i++) path.push([i * 40, 0.3 + 0.4 * Math.sin(i / 7), 0.5 + 0.2 * Math.cos(i / 5)]);
+    const c = { ...makeClip(hit(), [], 0, { w: 1600, h: 900 }, "ACE"), path };
+    const at = (t: number) => ({ ...aimAt(c, t), rate: rateAt(c, t) });
+    const ts = [2000, 400, 1320, 17, 2400, 400, 2000, 999];
+    const first = ts.map(at);
+    const again = [...ts].reverse().map(at).reverse();
+    expect(again).toEqual(first);
+  });
+
   it("says what made the moment", () => {
     const c = makeClip(hit({ preAimed: true, peek: peek({ kind: "trade" }) }), [], 0, { w: 16, h: 9 }, "ACE");
     expect(caption(c)).toBe("200 ms · pre-aimed · headshot · trade");

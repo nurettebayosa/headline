@@ -36,6 +36,8 @@ const ui = {
   banner: $("banner"),
   pops: $("pops"),
   cross: $("crosshair"),
+  hitmark: $("hitmark"),
+  edge: $("edge"),
   title: $("title"),
   end: $("end"),
   demoTag: $("demo-tag"),
@@ -265,6 +267,37 @@ function startAttract(now: number) {
   ui.demoTag.hidden = false;
 }
 
+/** Reduced motion keeps the information (the marker still shows) and drops the movement. */
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+/** What the feel layer drew, for the e2e check that the marker lands where the shot did. */
+const feelLog = { shots: 0, marks: 0, heads: 0, edges: 0, lastMark: null as { x: number; y: number } | null };
+
+/**
+ * Shot feel, all of it in the overlay: the crosshair kicks open, a hit draws a marker where the shot
+ * landed. The 3D camera never moves at the moment of a shot, because a camera that moves under the
+ * cursor once made shots land beside the crosshair (design direction v2, problem 2).
+ */
+function shotFeel(x: number, y: number, hit: boolean, head: boolean) {
+  feelLog.shots++;
+  if (!calm.matches) ui.cross.animate([{ scale: "1.45" }, { scale: "1" }], { duration: 120, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
+  if (!hit) return;
+  feelLog.marks++;
+  if (head) feelLog.heads++;
+  feelLog.lastMark = { x, y };
+  ui.hitmark.className = head ? "head" : "";
+  ui.hitmark.style.transform = `translate(${x}px, ${y}px)`;
+  const frames = calm.matches
+    ? [{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }]
+    : [{ opacity: 1, scale: "0.6" }, { opacity: 1, scale: "1", offset: 0.22 }, { opacity: 1, scale: "1", offset: 0.6 }, { opacity: 0, scale: "1.12" }];
+  ui.hitmark.animate(frames, { duration: head ? 340 : 240, easing: "ease-out" });
+}
+
+/** A teammate goes down: the screen edge flushes coral once. */
+function tradeFeel() {
+  feelLog.edges++;
+  ui.edge.animate(calm.matches ? [{ opacity: 0.6 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 0 }], { duration: 750, easing: "ease-out" });
+}
+
 /** A click at (x, y): the world picks, the session scores, the HUD reacts. */
 function fire(session: Session, x: number, y: number, now: number, quiet: boolean, slop = 0) {
   const peek = session.current;
@@ -273,6 +306,8 @@ function fire(session: Session, x: number, y: number, now: number, quiet: boolea
   if (!quiet) lastShot = { sinceReveal: peek ? Math.round(now - peek.revealAt) : null, beforeHide: peek ? Math.round(peek.hideAt - now) : null, picked: pick?.zone ?? null, hit: res.hit, kind: peek?.kind ?? null, stage: session.phase.kind === "stage" ? session.phase.stage.n : 0 };
   if (!quiet) sfx.shot();
   world.hitFlash();
+  // The demo bot gets the same feel at its own aim point, so the attract loop (and the soak) show and exercise it.
+  shotFeel(quiet ? x : touch ? x : view.w / 2, quiet ? y : touch ? y : view.h / 2, !!(res.hit && res.peek), res.zone === "head");
   if (res.hit && res.peek) {
     world.burst();
     if (mode.kind === "run") hitLog.push({ peek: res.peek, at: now, zone: res.zone ?? "body", preAimed: !!res.preAimed, reactionMs: res.reactionMs ?? 0 });
@@ -377,6 +412,7 @@ function drive(session: Session, now: number, quiet: boolean, bot?: Bot) {
       if (ev.peek.kind === "trade") {
         if (!quiet) sfx.tagged();
         banner("Trade!", "Teammate down. Hit the shooter.", "flash");
+        tradeFeel();
       }
       bot?.reveal(ev.peek, now, head);
     } else if (ev.type === "escaped") {
@@ -812,7 +848,7 @@ function stageGuides(s: Session) {
 // Test hooks for the soak test and e2e: read-only views of what the game is doing.
 declare global {
   interface Window {
-    __hta: { mode: () => string; score: () => number; heap: () => number | null; peek: () => { x: number; y: number; live: boolean; left: number } | null; pick: (x: number, y: number) => string | null; lastShot: () => ShotLog | null };
+    __hta: { mode: () => string; score: () => number; heap: () => number | null; peek: () => { x: number; y: number; live: boolean; left: number } | null; pick: (x: number, y: number) => string | null; lastShot: () => ShotLog | null; feel: () => typeof feelLog };
   }
 }
 window.__hta = {
@@ -828,6 +864,7 @@ window.__hta = {
   },
   pick: (x, y) => world.pick(x, y, view.w, view.h)?.zone ?? null,
   lastShot: () => lastShot,
+  feel: () => feelLog,
 };
 
 if (import.meta.env.DEV) (window as unknown as { __world: World }).__world = world;

@@ -55,6 +55,16 @@ body:not(.touch) .for-touch, body.touch .for-mouse { display: none !important; }
 #crosshair b { position: absolute; width: 2px; height: 2px; left: -1px; top: -1px; background: var(--sun); }
 #crosshair.hot i { background: var(--sun); }
 body.touch #crosshair { display: none; }
+/* Hit marker: four ticks on the diagonals, drawn where the shot landed. Only transform and opacity animate. */
+#hitmark { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 51; opacity: 0; }
+#hitmark i { position: absolute; width: 2px; height: 9px; left: -1px; top: -4.5px; background: #ffffff; box-shadow: 0 0 0 1px rgba(14, 20, 32, 0.8); }
+#hitmark i:nth-child(1) { transform: rotate(45deg) translateY(-15px); }
+#hitmark i:nth-child(2) { transform: rotate(135deg) translateY(-15px); }
+#hitmark i:nth-child(3) { transform: rotate(225deg) translateY(-15px); }
+#hitmark i:nth-child(4) { transform: rotate(315deg) translateY(-15px); }
+#hitmark.head i { background: var(--sun); }
+/* Trade: the screen edge flushes coral for a moment, so "your teammate just went down" is felt, not only read. */
+#edge { position: fixed; inset: 0; pointer-events: none; z-index: 19; opacity: 0; background: radial-gradient(ellipse at center, transparent 52%, rgba(255, 90, 78, 0.42) 100%); }
 
 /* ---------- title lock-on: four brackets that close in on the head, and a callout ---------- */
 #lock { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 35; will-change: transform; }

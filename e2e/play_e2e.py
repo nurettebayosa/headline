@@ -63,8 +63,9 @@ with sync_playwright() as p:
         print("skip angles: not a dev build")
 
     # 2. a full run
+    f0 = game.evaluate("() => window.__hta.feel()")
     game.click("#play")
-    t0 = time.time(); shots = []; live_seen = None; centred = None
+    t0 = time.time(); shots = []; live_seen = None; centred = None; marked = None
     while time.time() - t0 < 130:
         if game.evaluate("() => window.__hta.mode()") == "end": break
         pk = game.evaluate("() => window.__hta.peek()")
@@ -74,6 +75,12 @@ with sync_playwright() as p:
             if pk["live"] and pk["left"] > 220:
                 game.mouse.down(); game.mouse.up(); game.wait_for_timeout(60)
                 shots.append(game.evaluate("() => window.__hta.lastShot()"))
+                if marked is None and shots[-1] and shots[-1]["hit"]:
+                    # Read the marker's peak (the animation's own keyframe), then keep a frame for a human look.
+                    marked = game.evaluate("""() => { const el = document.getElementById('hitmark'); const m = new DOMMatrix(getComputedStyle(el).transform);
+                      const a = el.getAnimations()[0]; const peak = a ? Math.max(...a.effect.getKeyframes().map(k => +k.opacity)) : 0;
+                      return { x: m.e, y: m.f, w: innerWidth, h: innerHeight, op: peak, running: !!a } }""")
+                    game.screenshot(path=os.path.join(os.path.dirname(__file__), "out", "hitmark.png"))
                 game.wait_for_timeout(90)
         if pk and centred is None:
             centred = game.evaluate("() => { const m = new DOMMatrix(getComputedStyle(document.getElementById('crosshair')).transform); return Math.abs(m.e - innerWidth / 2) < 1 && Math.abs(m.f - innerHeight / 2) < 1 }")
@@ -89,6 +96,13 @@ with sync_playwright() as p:
     check(len(out) > 40 and all(s["hit"] and s["picked"] == "head" for s in out),
           f"every click on a head that was out landed on the head ({sum(s['hit'] for s in out)}/{len(out)}; {late} bot clicks came late)")
     check(centred is True, "the crosshair sits in the centre of the screen while the view turns")
+    # Playtest notes turned into checks (16 Dec "trade gajelas", 15 Dec "shots land beside the crosshair"):
+    f1 = game.evaluate("() => window.__hta.feel()")
+    hits = sum(1 for s in shots if s and s["hit"])
+    check(f1["marks"] - f0["marks"] == hits, f"every hit drew a hit marker ({f1['marks'] - f0['marks']} markers, {hits} hits)")
+    check(bool(marked) and abs(marked["x"] - marked["w"] / 2) < 1 and abs(marked["y"] - marked["h"] / 2) < 1 and marked["op"] > 0.5,
+          f"the hit marker lands on the crosshair, in the centre, and is visible ({marked})")
+    check(f1["edges"] - f0["edges"] >= 1, f"a trade flushed the screen edge ({f1['edges'] - f0['edges']} times)")
     check(bool(live_seen) and any(c.isdigit() for c in live_seen), f"the board showed the run live ({live_seen!r})")
     score = game.evaluate("() => window.__hta.score()")
     check(game.locator("#end-score").inner_text().replace(",", "").strip().startswith(str(score)[:3]), f"score screen shows {score}")
